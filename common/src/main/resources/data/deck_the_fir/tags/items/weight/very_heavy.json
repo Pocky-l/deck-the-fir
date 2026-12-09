@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:anvil",
+    "minecraft:chipped_anvil",
+    "minecraft:damaged_anvil",
+    "minecraft:iron_block",
+    "minecraft:gold_block",
+    "minecraft:netherite_block",
+    "minecraft:obsidian",
+    "minecraft:crying_obsidian",
+    "minecraft:lodestone"
+  ]
+}

@@ -5,6 +5,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
 import org.slf4j.Logger;
 
+import com.pockyl.deck_the_fir.registry.ModContent;
+import com.pockyl.deck_the_fir.station.FirStation;
+
 import java.nio.file.Path;
 
 /** Constants and setup of the mod, the same on the client and the server. */
@@ -22,9 +25,11 @@ public final class DeckTheFir {
 
     /** Called during mod setup on both sides, with the loader's config folder. */
     public static void init(Path configDirectory) {
+        FirStation.register();
     }
 
     /** The mod's items in the shared creative tab. */
     public static void fillTab(CreativeModeTab.Output output) {
+        output.accept(ModContent.FIR_TREE_ITEM);
     }
 }

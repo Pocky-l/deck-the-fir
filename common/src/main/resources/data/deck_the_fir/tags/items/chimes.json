@@ -1,0 +1,19 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:bell",
+    "minecraft:amethyst_shard",
+    "minecraft:amethyst_cluster",
+    "minecraft:small_amethyst_bud",
+    "minecraft:medium_amethyst_bud",
+    "minecraft:large_amethyst_bud",
+    "minecraft:glass_bottle",
+    "minecraft:echo_shard",
+    "minecraft:prismarine_crystals",
+    "minecraft:glass_pane",
+    {
+      "id": "#c:glass_panes",
+      "required": false
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:feather",
+    "minecraft:string",
+    "minecraft:paper",
+    "minecraft:glowstone_dust",
+    "minecraft:sugar",
+    "minecraft:snowball",
+    "minecraft:phantom_membrane",
+    "#minecraft:wool_carpets"
+  ]
+}

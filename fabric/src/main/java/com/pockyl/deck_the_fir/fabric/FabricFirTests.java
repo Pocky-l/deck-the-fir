@@ -12,4 +12,44 @@ public final class FabricFirTests implements FabricGameTest {
     public void modLoads(GameTestHelper helper) {
         FirTests.modLoads(helper);
     }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+    public void treeStandsThreeHigh(GameTestHelper helper) {
+        FirTests.treeStandsThreeHigh(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+    public void oneItemPerHook(GameTestHelper helper) {
+        FirTests.oneItemPerHook(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+    public void dropKeepsOrnaments(GameTestHelper helper) {
+        FirTests.dropKeepsOrnaments(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+    public void lightFollowsLights(GameTestHelper helper) {
+        FirTests.lightFollowsLights(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+    public void hangFromHandAndTakeBack(GameTestHelper helper) {
+        FirTests.hangFromHandAndTakeBack(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+    public void cursorFirstAndSwap(GameTestHelper helper) {
+        FirTests.cursorFirstAndSwap(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+    public void moveToFreeHook(GameTestHelper helper) {
+        FirTests.moveToFreeHook(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+    public void clientsSeeTheSameList(GameTestHelper helper) {
+        FirTests.clientsSeeTheSameList(helper);
+    }
 }

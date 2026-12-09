@@ -1,0 +1,370 @@
+package com.pockyl.deck_the_fir.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+import com.pockyl.deck_the_fir.DeckTheFir;
+import com.pockyl.deck_the_fir.tree.FirModel;
+import com.pockyl.deck_the_fir.tree.FirTreeBlock;
+import com.pockyl.deck_the_fir.tree.FirTreeBlockEntity;
+import com.pockyl.deck_the_fir.tree.OrnamentKind;
+import com.pockyl.diegesis.api.client.DiegesisClient;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Draws a standing fir from its model, every bone where the tree's motion holds it, and each ornament hanging on a short
+ * thread under its hook: an item flat, a block as a small cube, a light at full brightness.
+ */
+public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity> {
+    private static final ResourceLocation TEXTURE = DeckTheFir.id("textures/entity/fir_tree.png");
+    /** A soft round glow, drawn added onto what is behind it and never hiding anything. */
+    /** Segments of a round glow, and their corners. */
+    private static final int DISC = 10;
+    private static final float[] DISC_COS = new float[DISC + 1];
+    private static final float[] DISC_SIN = new float[DISC + 1];
+
+    static {
+        for (int i = 0; i <= DISC; i++) {
+            DISC_COS[i] = (float) Math.cos(Math.PI * 2.0 * i / DISC);
+            DISC_SIN[i] = (float) Math.sin(Math.PI * 2.0 * i / DISC);
+        }
+    }
+
+    /** The warm colour of the twinkle on a free hook. */
+    private static final int GLINT = 0xFFDC80;
+    /** One dark texel of the bark, for the threads. */
+    private static final float THREAD_U = 49.5F / 64.0F;
+    private static final float THREAD_V = 20.5F / 64.0F;
+    /** Thread length and width, model pixels. */
+    private static final float THREAD = 2.0F;
+    private static final float THREAD_WIDTH = 0.2F;
+    /** Ornament sizes, blocks: a flat item across, a block's edge. */
+    private static final float ITEM_SIZE = 0.35F;
+    private static final float BLOCK_SIZE = 0.22F;
+
+    private final ItemRenderer items;
+    private final Matrix4f combined = new Matrix4f();
+    private final Matrix3f normals = new Matrix3f();
+    private final Matrix3f boneNormals = new Matrix3f();
+    private final Vector3f point = new Vector3f();
+    private final Vector3f normal = new Vector3f();
+    private final Vector3f hook = new Vector3f();
+
+    public FirRenderer(BlockEntityRendererProvider.Context context) {
+        this.items = context.getItemRenderer();
+    }
+
+    @Override
+    public void render(FirTreeBlockEntity tree, float partialTick, PoseStack poses, MultiBufferSource buffers, int light, int overlay) {
+        TreeMotion motion = TreeMotion.of(tree);
+        BlockPos pos = tree.getBlockPos();
+        Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        boolean near = camera.getPosition().distanceToSqr(pos.getX() + 0.5, pos.getY() + 1.5, pos.getZ() + 0.5) < TreeMotion.NEAR * TreeMotion.NEAR;
+        motion.update(tree, near);
+        Direction facing = tree.getBlockState().getValue(FirTreeBlock.FACING);
+        poses.pushPose();
+        poses.translate(0.5F, 0.0F, 0.5F);
+        poses.mulPose(Axis.YP.rotationDegrees(TreeMotion.turn(facing)));
+        poses.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
+        VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutout(TEXTURE));
+        drawTree(motion, poses, consumer, light);
+        Map<String, ItemStack> hung = tree.ornaments().all();
+        FirModel model = motion.pose.model();
+        // Threads first, while the tree's buffer is the one being filled.
+        for (Map.Entry<String, ItemStack> entry : hung.entrySet()) {
+            FirModel.Hook at = model.hook(entry.getKey());
+            if (at != null && shows(motion, at.id())) {
+                drawThread(poses, consumer, motion.pose.hook(at, hook), motion.branch(at.id()), light);
+            }
+        }
+        if (motion.dragged != null) {
+            drawThread(poses, consumer, hook.set(motion.dragAt), null, light);
+        }
+        Level level = tree.getLevel();
+        for (Map.Entry<String, ItemStack> entry : hung.entrySet()) {
+            FirModel.Hook at = model.hook(entry.getKey());
+            if (at != null && shows(motion, at.id())) {
+                motion.pose.hook(at, hook);
+                boolean lit = at.id().equals(motion.hovered);
+                drawOrnament(level, at.id(), entry.getValue(), poses, buffers, lit ? LightTexture.FULL_BRIGHT : light, lit ? 1.15F : 1.0F, 0.0F,
+                        motion.branch(at.id()));
+            }
+        }
+        // Lights glow round about and twinkle, each to its own beat; a star on the top shines.
+        for (TreeMotion.Branch branch : motion.branches) {
+            if (branch.glow > 0.0F && shows(motion, branch.hook.id()) && hung.containsKey(branch.hook.id())) {
+                motion.pose.hook(branch.hook, hook);
+                drawLight(level, poses, buffers, facing, camera, branch, motion.time);
+            }
+        }
+        if (motion.dragged != null) {
+            hook.set(motion.dragAt);
+            drawOrnament(level, motion.dragged, tree.ornaments().get(motion.dragged), poses, buffers, LightTexture.FULL_BRIGHT, 1.1F, 0.0F, null);
+        }
+        for (Map.Entry<String, TreeMotion.Flight> entry : motion.flights.entrySet()) {
+            TreeMotion.Flight flight = entry.getValue();
+            if (motion.flightAt(entry.getKey(), flight, hook) != null) {
+                float t = flight.progress(motion.time);
+                // A thing flying off shrinks as it goes into its player's hands; one flying on turns into its own place.
+                float size = flight.landing ? 1.0F : 1.0F - 0.5F * t;
+                float spin = (1.0F - t) * 200.0F;
+                drawOrnament(level, flight.landing ? entry.getKey() : "off", flight.stack, poses, buffers, light, size, spin, null);
+            }
+        }
+        if (motion.hovered != null) {
+            FirModel.Hook at = model.hook(motion.hovered);
+            if (at != null && !hung.containsKey(at.id()) && !motion.flights.containsKey(at.id())) {
+                motion.pose.hook(at, hook);
+                drawGlint(poses, buffers, facing, motion.time);
+                if (!motion.preview.isEmpty()) {
+                    MultiBufferSource ghost = DiegesisClient.tinted(buffers, 0x80FFFFFF);
+                    drawOrnament(level, at.id(), motion.preview, poses, ghost, LightTexture.FULL_BRIGHT, 1.0F, 0.0F, null);
+                }
+            }
+        }
+        poses.popPose();
+    }
+
+    /** Whether a hung ornament is drawn on its hook: not while it is dragged, flies in, or was just taken. */
+    private static boolean shows(TreeMotion motion, String hook) {
+        return !hook.equals(motion.dragged) && !motion.hidden.containsKey(hook) && !motion.flights.containsKey(hook);
+    }
+
+    /** A small warm twinkle at the free hook under the cursor, turned to the camera and slowly breathing. */
+    private void drawGlint(PoseStack poses, MultiBufferSource buffers, Direction facing, float time) {
+        poses.pushPose();
+        poses.translate(hook.x, hook.y, hook.z);
+        faceCamera(poses, facing, Minecraft.getInstance().gameRenderer.getMainCamera());
+        // A little towards the camera, so the needles round the hook do not hide it.
+        poses.translate(0.0F, 0.0F, -3.0F);
+        float pulse = 1.0F + 0.2F * (float) Math.sin(time * 6.0F);
+        VertexConsumer glow = buffers.getBuffer(FirRenderTypes.GLOW);
+        Matrix4f pose = poses.last().pose();
+        float turn = (float) Math.toRadians(time * 40.0F);
+        for (int ray = 0; ray < 4; ray++) {
+            ray(glow, pose, turn + ray * (float) (Math.PI / 2.0), 4.5F * pulse, 0.7F, GLINT, 0.9F);
+        }
+        disc(glow, pose, 2.0F * pulse, GLINT, 1.0F);
+        poses.popPose();
+    }
+
+    /**
+     * The glow round a light hanging from {@link #hook}: a soft disc turned to the camera, in the light's own colour, breathing
+     * to its branch's beat. On the top a star gets rays as well.
+     */
+    private void drawLight(Level level, PoseStack poses, MultiBufferSource buffers, Direction facing, Camera camera, TreeMotion.Branch branch,
+            float time) {
+        boolean star = branch.hook.isTop() && OrnamentKind.isStar(branch.stack);
+        float twinkle = 0.72F + 0.17F * (float) Math.sin(time * 1.7F + branch.phase) + 0.11F * (float) Math.sin(time * 4.3F + branch.phase * 2.3F);
+        boolean block = items.getModel(branch.stack, level, null, 0).isGui3d();
+        // The middle of what hangs there, swung with it.
+        float down = THREAD + (block ? BLOCK_SIZE : ITEM_SIZE) * 8.0F;
+        float sx = (float) Math.sin(Math.toRadians(branch.swingX));
+        float sz = (float) Math.sin(Math.toRadians(branch.swingZ));
+        poses.pushPose();
+        poses.translate(hook.x + sx * down, hook.y - down, hook.z + sz * down);
+        faceCamera(poses, facing, camera);
+        // A little towards the camera, so the ornament itself does not cut the glow in half.
+        poses.translate(0.0F, 0.0F, -2.0F);
+        int color = OrnamentGlow.colour(branch.stack);
+        float strength = Math.min(1.0F, 0.3F + branch.glow * 0.5F) * twinkle;
+        VertexConsumer glow = buffers.getBuffer(FirRenderTypes.GLOW);
+        Matrix4f pose = poses.last().pose();
+        disc(glow, pose, (star ? 9.0F : 6.0F) * (0.92F + 0.08F * twinkle), color, strength * 0.7F);
+        if (star) {
+            // Eight soft rays, long and short by turns, slowly turning.
+            float turn = (float) Math.toRadians(time * 12.0F);
+            for (int ray = 0; ray < 8; ray++) {
+                float length = (ray % 2 == 0 ? 15.0F : 10.0F) * (0.9F + 0.1F * twinkle);
+                ray(glow, pose, turn + ray * (float) (Math.PI / 4.0), length, 1.1F, color, strength);
+            }
+        }
+        poses.popPose();
+    }
+
+    /** Undoes the tree's turn and turns the pose to the camera: x right, y up, the camera looking along +z. */
+    private static void faceCamera(PoseStack poses, Direction facing, Camera camera) {
+        float back = (float) Math.toRadians(-TreeMotion.turn(facing));
+        poses.last().pose().rotateY(back);
+        poses.last().normal().rotateY(back);
+        poses.mulPose(camera.rotation());
+    }
+
+    /*
+     * Glows are drawn as the game draws lightning: colour by vertex, no texture, the alpha falling to nothing at the edge.
+     * Vanilla adds them onto what is behind; shader packs blend them by alpha. Both read as a soft light; a texture drawn
+     * as eyes showed as dark discs under a shader pack. Quads are wound to face the camera (clockwise seen from +z).
+     */
+
+    /** A soft round glow of {@code radius} pixels: bright in the middle, half at 0.4 of the way out, nothing at the edge. */
+    private void disc(VertexConsumer consumer, Matrix4f pose, float radius, int color, float alpha) {
+        float r = (color >> 16 & 0xFF) / 255.0F;
+        float g = (color >> 8 & 0xFF) / 255.0F;
+        float b = (color & 0xFF) / 255.0F;
+        float inner = radius * 0.4F;
+        float innerAlpha = alpha * 0.45F;
+        for (int i = 0; i < DISC; i++) {
+            float c0 = DISC_COS[i];
+            float s0 = DISC_SIN[i];
+            float c1 = DISC_COS[i + 1];
+            float s1 = DISC_SIN[i + 1];
+            glowVertex(consumer, pose, 0.0F, 0.0F, r, g, b, alpha);
+            glowVertex(consumer, pose, 0.0F, 0.0F, r, g, b, alpha);
+            glowVertex(consumer, pose, inner * c1, inner * s1, r, g, b, innerAlpha);
+            glowVertex(consumer, pose, inner * c0, inner * s0, r, g, b, innerAlpha);
+            glowVertex(consumer, pose, inner * c0, inner * s0, r, g, b, innerAlpha);
+            glowVertex(consumer, pose, inner * c1, inner * s1, r, g, b, innerAlpha);
+            glowVertex(consumer, pose, radius * c1, radius * s1, r, g, b, 0.0F);
+            glowVertex(consumer, pose, radius * c0, radius * s0, r, g, b, 0.0F);
+        }
+    }
+
+    /** A soft ray from the middle out at {@code angle} (radians), {@code width} pixels wide there, fading to its tip. */
+    private void ray(VertexConsumer consumer, Matrix4f pose, float angle, float length, float width, int color, float alpha) {
+        float r = (color >> 16 & 0xFF) / 255.0F;
+        float g = (color >> 8 & 0xFF) / 255.0F;
+        float b = (color & 0xFF) / 255.0F;
+        float cos = (float) Math.cos(angle);
+        float sin = (float) Math.sin(angle);
+        float w = width / 2.0F;
+        float tip = w * 0.3F;
+        // Along (cos, sin), across (-sin, cos).
+        glowVertex(consumer, pose, sin * w, -cos * w, r, g, b, alpha);
+        glowVertex(consumer, pose, -sin * w, cos * w, r, g, b, alpha);
+        glowVertex(consumer, pose, cos * length - sin * tip, sin * length + cos * tip, r, g, b, 0.0F);
+        glowVertex(consumer, pose, cos * length + sin * tip, sin * length - cos * tip, r, g, b, 0.0F);
+    }
+
+    private void glowVertex(VertexConsumer consumer, Matrix4f pose, float x, float y, float r, float g, float b, float a) {
+        pose.transformPosition(point.set(x, y, 0.0F));
+        consumer.vertex(point.x, point.y, point.z).color(r, g, b, a).endVertex();
+    }
+
+    private void drawTree(TreeMotion motion, PoseStack poses, VertexConsumer consumer, int light) {
+        PoseStack.Pose last = poses.last();
+        List<FirModel.Bone> bones = motion.pose.model().bones();
+        for (FirModel.Bone bone : bones) {
+            if (bone.quads.isEmpty()) {
+                continue;
+            }
+            Matrix4f matrix = motion.pose.matrix(bone);
+            last.pose().mul(matrix, combined);
+            last.normal().mul(boneNormals.set(matrix), normals);
+            for (FirModel.Quad quad : bone.quads) {
+                normals.transform(normal.set(quad.normal()));
+                float[] p = quad.positions();
+                float[] uv = quad.uvs();
+                for (int i = 0; i < 4; i++) {
+                    combined.transformPosition(point.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]));
+                    consumer.vertex(point.x, point.y, point.z, 1.0F, 1.0F, 1.0F, 1.0F, uv[i * 2], uv[i * 2 + 1],
+                            OverlayTexture.NO_OVERLAY, light, normal.x, normal.y, normal.z);
+                }
+            }
+        }
+    }
+
+    /** A thin crossed thread down from the hook, swung with what hangs on it, seen from both sides. */
+    private void drawThread(PoseStack poses, VertexConsumer consumer, Vector3f from, TreeMotion.Branch swing, int light) {
+        poses.pushPose();
+        poses.translate(from.x, from.y, from.z);
+        swing(poses, swing);
+        PoseStack.Pose last = poses.last();
+        float w = THREAD_WIDTH / 2.0F;
+        for (int side = 0; side < 2; side++) {
+            float dx = side == 0 ? w : 0.0F;
+            float dz = side == 0 ? 0.0F : w;
+            for (int face = 0; face < 2; face++) {
+                float sign = face == 0 ? 1.0F : -1.0F;
+                last.normal().transform(normal.set(side == 0 ? 0.0F : sign, 0.0F, side == 0 ? sign : 0.0F));
+                float ex = dx * sign;
+                float ez = dz * sign;
+                threadVertex(last.pose(), consumer, -ex, 0.0F, ez, light);
+                threadVertex(last.pose(), consumer, -ex, -THREAD, ez, light);
+                threadVertex(last.pose(), consumer, ex, -THREAD, -ez, light);
+                threadVertex(last.pose(), consumer, ex, 0.0F, -ez, light);
+            }
+        }
+        poses.popPose();
+    }
+
+    /** Turns the pose by the swing of what hangs on {@code branch}, about the hook; nothing for null. */
+    private static void swing(PoseStack poses, TreeMotion.Branch branch) {
+        if (branch == null || branch.swingX == 0.0F && branch.swingZ == 0.0F) {
+            return;
+        }
+        PoseStack.Pose last = poses.last();
+        float aboutZ = (float) Math.toRadians(branch.swingX);
+        float aboutX = (float) Math.toRadians(-branch.swingZ);
+        last.pose().rotateZ(aboutZ).rotateX(aboutX);
+        last.normal().rotateZ(aboutZ).rotateX(aboutX);
+    }
+
+    private void threadVertex(Matrix4f pose, VertexConsumer consumer, float x, float y, float z, int light) {
+        pose.transformPosition(point.set(x, y, z));
+        consumer.vertex(point.x, point.y, point.z, 1.0F, 1.0F, 1.0F, 1.0F, THREAD_U, THREAD_V, OverlayTexture.NO_OVERLAY, light,
+                normal.x, normal.y, normal.z);
+    }
+
+    /**
+     * An ornament hanging from {@link #hook}: turned by its hook's own seed, {@code spin} degrees more while it flies, at
+     * {@code size} times its size.
+     */
+    private void drawOrnament(Level level, String seedOf, ItemStack stack, PoseStack poses, MultiBufferSource buffers, int light,
+            float size, float spin, TreeMotion.Branch swing) {
+        if (stack.isEmpty()) {
+            return;
+        }
+        boolean block = items.getModel(stack, level, null, 0).isGui3d();
+        float across = (block ? BLOCK_SIZE : ITEM_SIZE) * size;
+        // The fixed display draws an item a block across and a block at half size.
+        float scale = block ? across * 2.0F : across;
+        int seed = seedOf.hashCode() * 31 + 17;
+        // A flat thing shows its face outwards from the trunk, a little turned by its own seed, never edge on to the viewer.
+        float outward = Math.abs(hook.x) + Math.abs(hook.z) < 2.0F ? 180.0F : (float) Math.toDegrees(Math.atan2(hook.x, hook.z));
+        float turn = block ? (seed & 0xFFFF) / 65535.0F * 360.0F + spin : outward + ((seed & 0xFFFF) / 65535.0F - 0.5F) * 60.0F + spin;
+        float tilt = ((seed >>> 16) & 0xFF) / 255.0F * 16.0F - 8.0F;
+        poses.pushPose();
+        poses.translate(hook.x, hook.y, hook.z);
+        swing(poses, swing);
+        poses.translate(0.0F, -THREAD, 0.0F);
+        poses.scale(16.0F, 16.0F, 16.0F);
+        poses.translate(0.0F, -across / 2.0F, 0.0F);
+        poses.mulPose(Axis.YP.rotationDegrees(turn));
+        poses.mulPose(Axis.ZP.rotationDegrees(tilt));
+        poses.scale(scale, scale, scale);
+        int glow = OrnamentKind.glows(stack) ? LightTexture.FULL_BRIGHT : light;
+        items.renderStatic(stack, ItemDisplayContext.FIXED, glow, OverlayTexture.NO_OVERLAY, poses, buffers, level, seed);
+        poses.popPose();
+    }
+
+    @Override
+    public boolean shouldRenderOffScreen(FirTreeBlockEntity tree) {
+        return true;
+    }
+
+    @Override
+    public int getViewDistance() {
+        return 96;
+    }
+}

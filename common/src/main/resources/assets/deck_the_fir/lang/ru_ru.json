@@ -1,3 +1,14 @@
 {
-  "itemGroup.pockymods.pocky_mods": "Pocky Mods"
+  "itemGroup.pockymods.pocky_mods": "Pocky Mods",
+  "block.deck_the_fir.fir_tree": "Ёлка",
+  "item.deck_the_fir.fir_tree.ornaments": "Украшений: %s",
+  "subtitles.deck_the_fir.tree_place": "Ёлка поставлена",
+  "subtitles.deck_the_fir.tree_break": "Ёлка убрана",
+  "subtitles.deck_the_fir.rustle": "Шуршит хвоя",
+  "subtitles.deck_the_fir.hang": "Украшение повешено",
+  "subtitles.deck_the_fir.take": "Украшение снято",
+  "subtitles.deck_the_fir.chime": "Звенит украшение",
+  "subtitles.deck_the_fir.bell": "Звенит колокольчик",
+  "subtitles.deck_the_fir.decorated": "Ёлка украшена",
+  "subtitles.deck_the_fir.star": "Звезда зажглась"
 }

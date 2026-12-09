@@ -1,0 +1,99 @@
+{
+  "tree_place": {
+    "sounds": [
+      {
+        "name": "minecraft:block.azalea_leaves.place",
+        "type": "event"
+      }
+    ],
+    "subtitle": "subtitles.deck_the_fir.tree_place"
+  },
+  "tree_break": {
+    "sounds": [
+      {
+        "name": "minecraft:block.azalea_leaves.break",
+        "type": "event"
+      }
+    ],
+    "subtitle": "subtitles.deck_the_fir.tree_break"
+  },
+  "tree_hit": {
+    "sounds": [
+      {
+        "name": "minecraft:block.azalea_leaves.hit",
+        "type": "event"
+      }
+    ]
+  },
+  "rustle": {
+    "sounds": [
+      {
+        "name": "minecraft:block.azalea_leaves.step",
+        "type": "event"
+      }
+    ],
+    "subtitle": "subtitles.deck_the_fir.rustle"
+  },
+  "hang": {
+    "sounds": [
+      {
+        "name": "minecraft:block.chain.place",
+        "type": "event"
+      }
+    ],
+    "subtitle": "subtitles.deck_the_fir.hang"
+  },
+  "take": {
+    "sounds": [
+      {
+        "name": "minecraft:block.chain.break",
+        "type": "event"
+      }
+    ],
+    "subtitle": "subtitles.deck_the_fir.take"
+  },
+  "chime": {
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event"
+      }
+    ],
+    "subtitle": "subtitles.deck_the_fir.chime"
+  },
+  "bell": {
+    "sounds": [
+      {
+        "name": "minecraft:block.bell.use",
+        "type": "event"
+      }
+    ],
+    "subtitle": "subtitles.deck_the_fir.bell"
+  },
+  "hook": {
+    "sounds": [
+      {
+        "name": "minecraft:block.chain.hit",
+        "type": "event"
+      }
+    ]
+  },
+  "decorated": {
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.resonate",
+        "type": "event"
+      }
+    ],
+    "subtitle": "subtitles.deck_the_fir.decorated"
+  },
+  "star": {
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.activate",
+        "type": "event"
+      }
+    ],
+    "subtitle": "subtitles.deck_the_fir.star"
+  }
+}

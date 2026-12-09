@@ -1,0 +1,21 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Pocky-l/diegesis/main/docs/schema/scene.schema.json",
+  "$comment": "Decorating the fir. The tree itself is drawn by the block entity renderer; the scene only frames it and holds one invisible node per hook (hook_<id>, added in code from the model's locators and moved with the branches every frame). The camera walks round the tree with A and D and up and down it with W and S (orbit.keys), the wheel brings it near.",
+  "camera": {
+    "position": [8, 26, -54],
+    "target": [8, 21, 8],
+    "fov": 55,
+    "interactive_at": 0.6,
+    "orbit": {
+      "zoom": [0.42, 1.15],
+      "speed": 220,
+      "glide": 12,
+      "keys": {"turn": 100, "rise": [-9, 18], "climb": 20, "tilt": [-10, 18], "ease": 0.3, "drag_rises": true}
+    }
+  },
+  "player": {"on": {"stroke": "none"}},
+  "work_plane": 0,
+  "interface": {"hide_player": true, "inventory_panel": false, "sounds": false, "highlight_color": "#00FFFFFF", "hover_outline": false},
+  "inventory_drawer": {"layout": "hotbar", "always_open": true, "carry_size": 2.0},
+  "nodes": []
+}

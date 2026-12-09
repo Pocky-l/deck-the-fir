@@ -18,4 +18,44 @@ public final class ModGameTests {
     public static void modLoads(GameTestHelper helper) {
         FirTests.modLoads(helper);
     }
+
+    @GameTest(template = "empty")
+    public static void treeStandsThreeHigh(GameTestHelper helper) {
+        FirTests.treeStandsThreeHigh(helper);
+    }
+
+    @GameTest(template = "empty")
+    public static void oneItemPerHook(GameTestHelper helper) {
+        FirTests.oneItemPerHook(helper);
+    }
+
+    @GameTest(template = "empty")
+    public static void dropKeepsOrnaments(GameTestHelper helper) {
+        FirTests.dropKeepsOrnaments(helper);
+    }
+
+    @GameTest(template = "empty")
+    public static void lightFollowsLights(GameTestHelper helper) {
+        FirTests.lightFollowsLights(helper);
+    }
+
+    @GameTest(template = "empty")
+    public static void hangFromHandAndTakeBack(GameTestHelper helper) {
+        FirTests.hangFromHandAndTakeBack(helper);
+    }
+
+    @GameTest(template = "empty")
+    public static void cursorFirstAndSwap(GameTestHelper helper) {
+        FirTests.cursorFirstAndSwap(helper);
+    }
+
+    @GameTest(template = "empty")
+    public static void moveToFreeHook(GameTestHelper helper) {
+        FirTests.moveToFreeHook(helper);
+    }
+
+    @GameTest(template = "empty")
+    public static void clientsSeeTheSameList(GameTestHelper helper) {
+        FirTests.clientsSeeTheSameList(helper);
+    }
 }

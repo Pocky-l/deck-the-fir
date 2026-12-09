@@ -1,3 +1,14 @@
 {
-  "itemGroup.pockymods.pocky_mods": "Pocky Mods"
+  "itemGroup.pockymods.pocky_mods": "Pocky Mods",
+  "block.deck_the_fir.fir_tree": "Fir Tree",
+  "item.deck_the_fir.fir_tree.ornaments": "Ornaments: %s",
+  "subtitles.deck_the_fir.tree_place": "Fir tree set up",
+  "subtitles.deck_the_fir.tree_break": "Fir tree taken down",
+  "subtitles.deck_the_fir.rustle": "Needles rustle",
+  "subtitles.deck_the_fir.hang": "Ornament hung",
+  "subtitles.deck_the_fir.take": "Ornament taken",
+  "subtitles.deck_the_fir.chime": "Ornament chimes",
+  "subtitles.deck_the_fir.bell": "Bell rings",
+  "subtitles.deck_the_fir.decorated": "Fir tree decorated",
+  "subtitles.deck_the_fir.star": "Star lights up"
 }
