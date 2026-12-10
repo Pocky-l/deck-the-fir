@@ -40,7 +40,7 @@ final class ClientTreeEvents implements TreeEvents {
                 if (!now.isEmpty()) {
                     motion.flyOn(hook.id(), now, mine || by == null ? nearCamera(tree, motion, hook) : handOf(tree, by));
                 }
-                if (!before.isFull() && tree.ornaments().isFull()) {
+                if (!before.isFull(tree.model()) && tree.ornaments().isFull(tree.model())) {
                     motion.celebrate();
                 }
             }
@@ -60,6 +60,14 @@ final class ClientTreeEvents implements TreeEvents {
             default -> {
             }
         }
+    }
+
+    /** Dressed: the branches give a little as the garland goes on or comes off, and rustle. */
+    @Override
+    public void dressed(FirTreeBlockEntity tree, com.pockyl.deck_the_fir.tree.Decor.Kind kind, boolean on, int by) {
+        TreeMotion.of(tree).shake(tree, on ? 0.3F : 0.18F);
+        net.minecraft.core.BlockPos pos = tree.getBlockPos();
+        TreeSounds.brushed(tree, pos.getX() + 0.5, pos.getY() + 1.5, pos.getZ() + 0.5, on ? 0.7F : 0.45F);
     }
 
     @Override

@@ -1,0 +1,7 @@
+{
+  "parent": "deck_the_fir:item/bauble",
+  "textures": {
+    "ball": "deck_the_fir:item/purple_bauble",
+    "particle": "deck_the_fir:item/purple_bauble"
+  }
+}

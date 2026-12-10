@@ -14,6 +14,10 @@ public interface TreeEvents {
     default void changed(FirTreeBlockEntity tree, Ornaments before, Change change) {
     }
 
+    /** The player {@code by} (entity id, or -1) dressed the tree: {@code kind} was put on ({@code on}), taken off or changed; null kind: the whole dress. */
+    default void dressed(FirTreeBlockEntity tree, Decor.Kind kind, boolean on, int by) {
+    }
+
     /** The tree was hit. */
     default void shaken(FirTreeBlockEntity tree, int strength) {
     }

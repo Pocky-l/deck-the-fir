@@ -1,5 +1,10 @@
 {
   "variants": {
-    "": {"model": "deck_the_fir:block/fir_tree"}
+    "part=base,facing=north": {"model": "deck_the_fir:block/fir_tree_stand"},
+    "part=base,facing=east": {"model": "deck_the_fir:block/fir_tree_stand", "y": 90},
+    "part=base,facing=south": {"model": "deck_the_fir:block/fir_tree_stand", "y": 180},
+    "part=base,facing=west": {"model": "deck_the_fir:block/fir_tree_stand", "y": 270},
+    "part=middle": {"model": "deck_the_fir:block/fir_tree"},
+    "part=top": {"model": "deck_the_fir:block/fir_tree"}
   }
 }

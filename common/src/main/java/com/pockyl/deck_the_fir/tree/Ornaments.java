@@ -51,9 +51,9 @@ public final class Ornaments {
         return view;
     }
 
-    /** Every hook of the model is taken, the top included. */
-    public boolean isFull() {
-        for (FirModel.Hook hook : FirModel.get().hooks()) {
+    /** Every hook of the tree is taken, the top included. */
+    public boolean isFull(FirModel model) {
+        for (FirModel.Hook hook : model.hooks()) {
             if (!byHook.containsKey(hook.id())) {
                 return false;
             }
@@ -82,9 +82,9 @@ public final class Ornaments {
         return list;
     }
 
-    public void load(ListTag list) {
+    /** Reads what hangs on {@code model}'s hooks; what hung on a hook it does not have moves to a free one. */
+    public void load(ListTag list, FirModel model) {
         byHook.clear();
-        FirModel model = FirModel.get();
         java.util.List<ItemStack> homeless = new java.util.ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
             CompoundTag entry = list.getCompound(i);

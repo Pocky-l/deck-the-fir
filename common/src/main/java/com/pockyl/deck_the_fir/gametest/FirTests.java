@@ -20,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 import com.pockyl.deck_the_fir.registry.ModContent;
 import com.pockyl.deck_the_fir.station.FirLogic;
 import com.pockyl.deck_the_fir.station.FirStation;
+import com.pockyl.deck_the_fir.tree.Decor;
 import com.pockyl.deck_the_fir.tree.FirModel;
 import com.pockyl.deck_the_fir.tree.FirTreeBlock;
 import com.pockyl.deck_the_fir.tree.FirTreeBlockEntity;
@@ -36,7 +37,18 @@ public final class FirTests {
     private FirTests() {
     }
 
+    /** The mod loads, and its own ornaments are what they look like: glass baubles chime, the star tops the tree and shines. */
     public static void modLoads(GameTestHelper helper) {
+        helper.assertTrue(ModContent.BAUBLES.size() == 16, "Baubles: " + ModContent.BAUBLES.size());
+        for (net.minecraft.world.item.Item bauble : ModContent.BAUBLES) {
+            ItemStack stack = new ItemStack(bauble);
+            helper.assertTrue(com.pockyl.deck_the_fir.tree.OrnamentKind.chimes(stack), bauble + " does not chime");
+            helper.assertTrue(com.pockyl.deck_the_fir.tree.OrnamentKind.weight(stack) == com.pockyl.deck_the_fir.tree.OrnamentKind.Weight.LIGHT,
+                    bauble + " is not light");
+        }
+        ItemStack star = new ItemStack(ModContent.STAR_TOPPER);
+        helper.assertTrue(com.pockyl.deck_the_fir.tree.OrnamentKind.isStar(star) && com.pockyl.deck_the_fir.tree.OrnamentKind.glows(star),
+                "The star topper is no shining star");
         helper.succeed();
     }
 
@@ -55,8 +67,9 @@ public final class FirTests {
         return tree;
     }
 
+    /** The first limb of the lowest tier: every tree has it. */
     private static String firstHook() {
-        return FirModel.get().hooks().get(0).id();
+        return "0_0";
     }
 
     /** A placed tree is three blocks high, faces its placer, and every block knows its part. */
@@ -69,7 +82,8 @@ public final class FirTests {
             helper.assertTrue(state.getValue(FirTreeBlock.PART) == parts[up], "Block " + up + " is " + state.getValue(FirTreeBlock.PART));
             helper.assertTrue(state.getValue(FirTreeBlock.FACING) == Direction.SOUTH, "The tree faces " + state.getValue(FirTreeBlock.FACING));
         }
-        helper.assertTrue(FirModel.get().hooks().size() > 40, "The model has only " + FirModel.get().hooks().size() + " hooks");
+        helper.assertTrue(helper.getBlockEntity(BASE) instanceof FirTreeBlockEntity tree && tree.model().hooks().size() > 40,
+                "The tree has too few hooks");
         helper.succeed();
     }
 
@@ -100,16 +114,155 @@ public final class FirTests {
         helper.assertTrue(FirTreeItem.ornaments(dropped) == 2, "The dropped tree carries " + FirTreeItem.ornaments(dropped) + " ornaments");
         drops.forEach(ItemEntity::discard);
         FirTreeBlockEntity again = place(helper, dropped);
+        helper.assertTrue(again.seed() == tree.seed(), "The tree grew again in another shape");
         helper.assertTrue(again.ornaments().get(firstHook()).is(Items.TORCH), "The torch did not come back");
         helper.assertTrue(again.ornaments().get("top").is(Items.NETHER_STAR), "The star did not come back");
         helper.succeed();
     }
 
-    /** A bare tree gives no light; lights hung on it light the place up, and it goes dark when they are taken. */
+    /**
+     * Every tree grows its own way, the same seed always the same way, and every shape stays inside its three blocks: hooks in
+     * the crown, limbs off the floor, the top under the block above.
+     */
+    public static void treesGrowTheirOwnWay(GameTestHelper helper) {
+        java.util.Set<Integer> counts = new java.util.HashSet<>();
+        org.joml.Vector3f at = new org.joml.Vector3f();
+        for (long seed = 0; seed < 200; seed++) {
+            FirModel model = FirModel.of(seed);
+            counts.add(model.hooks().size());
+            helper.assertTrue(model.hooks().size() <= FirModel.maxHooks(), "Seed " + seed + " grew more hooks than the station has nodes");
+            helper.assertTrue(model.hook(firstHook()) != null && model.hook("top") != null, "Seed " + seed + " has no first hook or no top");
+            com.pockyl.deck_the_fir.tree.FirPose pose = new com.pockyl.deck_the_fir.tree.FirPose(model);
+            pose.compute();
+            for (FirModel.Hook hook : model.hooks()) {
+                pose.hook(hook, at);
+                float out = (float) Math.sqrt(at.x * at.x + at.z * at.z);
+                helper.assertTrue(at.y > 6.0F && at.y < 47.5F && out < 22.0F, "Seed " + seed + ": hook " + hook.id() + " at " + at);
+            }
+        }
+        helper.assertTrue(counts.size() > 5, "Trees grow alike: only " + counts.size() + " hook counts in 200 seeds");
+        helper.succeed();
+    }
+
+    /**
+     * The tree is dressed by settings, not items, added one by one: whatever a client sends is brought into range, an unknown
+     * kind changes nothing, two strings of lights keep apart, one snow to a tree, string lights light the place, a decoration
+     * comes off again, a ready dress puts on a whole list, and a tree taken down keeps its dress.
+     */
+    public static void dressedBySettings(GameTestHelper helper) {
+        FirTreeBlockEntity tree = place(helper, new ItemStack(ModContent.FIR_TREE_ITEM));
+        Player player = helper.makeMockPlayer();
+        CompoundTag wild = new CompoundTag();
+        wild.putInt("Id", 7);
+        wild.putString("Kind", "lights");
+        wild.putByte("Style", (byte) 99);
+        wild.putByte("Mode", (byte) -4);
+        wild.putByte("Amount", (byte) 9);
+        wild.putIntArray("Colors", new int[] {-1, 40, 3, 3, 5, 6, 7, 8});
+        wild.putByte("From", (byte) 120);
+        wild.putByte("To", (byte) 30);
+        decor(tree, player, FirStation.ADD, wild);
+        Decor.Piece lights = tree.decor().get(7);
+        helper.assertTrue(lights != null, "The lights were not added");
+        helper.assertTrue(lights.style() == Decor.Kind.LIGHTS.styles - 1 && lights.mode() == 0 && lights.amount() == 3,
+                "Out of range settings were kept: " + lights);
+        helper.assertTrue(java.util.Arrays.equals(lights.colors(), new int[] {3, 5, 6, 7}), "Colours: " + java.util.Arrays.toString(lights.colors()));
+        helper.assertTrue(lights.from() == 30 && lights.to() == Decor.WHOLE, "Band " + lights.from() + ".." + lights.to());
+        helper.assertTrue(helper.getBlockState(BASE).getValue(FirTreeBlock.LIGHT) >= 10, "String lights give no light");
+        CompoundTag unknown = new CompoundTag();
+        unknown.putInt("Id", 8);
+        unknown.putString("Kind", "fireworks");
+        decor(tree, player, FirStation.ADD, unknown);
+        decor(tree, player, FirStation.ADD, Decor.Piece.fresh(Decor.Kind.LIGHTS, 7, 0).save());
+        helper.assertTrue(tree.decor().pieces().size() == 1, "An unknown kind or a taken id was added: " + tree.decor().pieces());
+        Decor.Piece second = Decor.Piece.fresh(Decor.Kind.LIGHTS, 9, tree.decor().freeTurn(Decor.Kind.LIGHTS));
+        decor(tree, player, FirStation.ADD, second.save());
+        int apart = Math.floorMod(second.turn() - lights.turn(), 360);
+        helper.assertTrue(tree.decor().pieces().size() == 2 && Math.min(apart, 360 - apart) >= 90,
+                "A second string of lights lies on the first: turns " + lights.turn() + " and " + second.turn());
+        decor(tree, player, FirStation.ADD, Decor.Piece.fresh(Decor.Kind.SNOW, 10, 0).save());
+        decor(tree, player, FirStation.ADD, Decor.Piece.fresh(Decor.Kind.SNOW, 11, 0).save());
+        helper.assertTrue(tree.decor().pieces().size() == 3, "Snow twice: " + tree.decor().pieces());
+        decor(tree, player, FirStation.SET, second.look(Decor.SWAGS, Decor.CONE, Decor.CHASE, 1, new int[] {Decor.RED}).save());
+        helper.assertTrue(tree.decor().get(9).style() == Decor.SWAGS && tree.decor().get(9).turn() == second.turn(), "Not changed");
+        CompoundTag remove = new CompoundTag();
+        remove.putString(FirStation.OP, FirStation.REMOVE);
+        remove.putInt(FirStation.PIECE_ID, 10);
+        FirLogic.act(tree, player, FirStation.DECOR, remove);
+        helper.assertTrue(tree.decor().get(10) == null && tree.decor().pieces().size() == 2, "The snow did not come off");
+        helper.assertTrue(tree.lastChange().kind() == FirTreeBlockEntity.Change.Kind.DECOR, "The clients are not told of the dress");
+        helper.getLevel().destroyBlock(helper.absolutePos(BASE), true);
+        List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(BASE)).inflate(3.0));
+        ItemStack dropped = drops.stream().map(ItemEntity::getItem).filter(stack -> stack.is(ModContent.FIR_TREE_ITEM)).findFirst()
+                .orElseThrow(() -> new AssertionError("The tree dropped nothing")).copy();
+        drops.forEach(ItemEntity::discard);
+        FirTreeBlockEntity again = place(helper, dropped);
+        helper.assertTrue(again.decor().pieces().size() == 2 && lights.equals(again.decor().get(7)), "The dress did not come back: "
+                + again.decor().pieces());
+        CompoundTag all = new CompoundTag();
+        all.putString(FirStation.OP, FirStation.ALL);
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        list.add(Decor.Piece.fresh(Decor.Kind.GARLAND, 20, 120).save());
+        list.add(Decor.Piece.fresh(Decor.Kind.RAIN, 21, 60).save());
+        all.put(FirStation.PIECES, list);
+        FirLogic.act(again, player, FirStation.DECOR, all);
+        helper.assertTrue(again.decor().pieces().size() == 2 && again.decor().get(20) != null && again.decor().get(7) == null,
+                "A ready dress was not put on instead: " + again.decor().pieces());
+        helper.assertTrue(helper.getBlockState(BASE).getValue(FirTreeBlock.LIGHT) == 0, "No lights, yet the tree glows");
+        helper.succeed();
+    }
+
+    /** A tree saved before decorations were added one by one keeps what it wore: each kind that was on, over the whole tree. */
+    public static void oldDressRead(GameTestHelper helper) {
+        CompoundTag old = new CompoundTag();
+        CompoundTag lights = new CompoundTag();
+        lights.putBoolean("On", true);
+        lights.putByte("Style", (byte) Decor.SWAGS);
+        lights.putByte("Mode", (byte) Decor.CHASE);
+        lights.putIntArray("Colors", new int[] {Decor.RED, Decor.GREEN});
+        old.put("lights", lights);
+        CompoundTag garland = new CompoundTag();
+        garland.putBoolean("On", false);
+        old.put("garland", garland);
+        CompoundTag snow = new CompoundTag();
+        snow.putBoolean("On", true);
+        snow.putByte("Amount", (byte) 3);
+        old.put("snow", snow);
+        Decor decor = new Decor();
+        decor.load(old);
+        List<Decor.Piece> pieces = decor.pieces();
+        helper.assertTrue(pieces.size() == 2 && pieces.get(0).kind() == Decor.Kind.LIGHTS && pieces.get(1).kind() == Decor.Kind.SNOW,
+                "Old dress read as " + pieces);
+        Decor.Piece first = pieces.get(0);
+        helper.assertTrue(first.style() == Decor.SWAGS && first.mode() == Decor.CHASE && first.whole() && pieces.get(1).amount() == 3,
+                "Old settings lost: " + pieces);
+        Decor again = new Decor();
+        again.load(decor.save());
+        helper.assertTrue(again.pieces().equals(pieces), "Saved and read again: " + again.pieces());
+        helper.succeed();
+    }
+
+    private static void decor(FirTreeBlockEntity tree, Player player, String op, CompoundTag piece) {
+        CompoundTag data = new CompoundTag();
+        data.putString(FirStation.OP, op);
+        data.put(FirStation.PIECE, piece);
+        FirLogic.act(tree, player, FirStation.DECOR, data);
+    }
+
+    /**
+     * A new tree comes bare and dark, so the player starts the dress; string lights put on light it, lights
+     * hung on it light the place up, and it goes dark again when they are taken.
+     */
     public static void lightFollowsLights(GameTestHelper helper) {
         FirTreeBlockEntity tree = place(helper, new ItemStack(ModContent.FIR_TREE_ITEM));
+        helper.assertTrue(tree.decor().isBare() && helper.getBlockState(BASE).getValue(FirTreeBlock.LIGHT) == 0,
+                "A new tree is dressed or glows: " + tree.decor().pieces() + ", light " + helper.getBlockState(BASE).getValue(FirTreeBlock.LIGHT));
+        tree.dress(decor -> decor.add(Decor.Piece.fresh(Decor.Kind.LIGHTS, 1, 0)), Decor.Kind.LIGHTS, true, null);
+        helper.assertTrue(helper.getBlockState(BASE).getValue(FirTreeBlock.LIGHT) == 10,
+                "Warm lights give " + helper.getBlockState(BASE).getValue(FirTreeBlock.LIGHT));
+        tree.dress(decor -> decor.remove(1), Decor.Kind.LIGHTS, false, null);
         helper.assertTrue(helper.getBlockState(BASE).getValue(FirTreeBlock.LIGHT) == 0, "A bare tree glows");
-        List<String> hooks = FirModel.get().hooks().stream().map(FirModel.Hook::id).toList();
+        List<String> hooks = tree.model().hooks().stream().map(FirModel.Hook::id).toList();
         for (int i = 0; i < 6; i++) {
             tree.hang(hooks.get(i), new ItemStack(Items.GLOWSTONE), null);
         }
@@ -172,7 +325,7 @@ public final class FirTests {
     public static void moveToFreeHook(GameTestHelper helper) {
         FirTreeBlockEntity tree = place(helper, new ItemStack(ModContent.FIR_TREE_ITEM));
         Player player = helper.makeMockPlayer();
-        List<String> hooks = FirModel.get().hooks().stream().map(FirModel.Hook::id).toList();
+        List<String> hooks = tree.model().hooks().stream().map(FirModel.Hook::id).toList();
         tree.hang(hooks.get(0), new ItemStack(Items.APPLE), null);
         tree.hang(hooks.get(2), new ItemStack(Items.COOKIE), null);
         CompoundTag data = hookData(hooks.get(2));
@@ -190,7 +343,7 @@ public final class FirTests {
     public static void clientsSeeTheSameList(GameTestHelper helper) {
         FirTreeBlockEntity tree = place(helper, new ItemStack(ModContent.FIR_TREE_ITEM));
         Player player = helper.makeMockPlayer();
-        List<String> hooks = FirModel.get().hooks().stream().map(FirModel.Hook::id).toList();
+        List<String> hooks = tree.model().hooks().stream().map(FirModel.Hook::id).toList();
         tree.hang(hooks.get(3), new ItemStack(Items.LANTERN), player);
         tree.hang("top", new ItemStack(Items.NETHER_STAR), player);
         CompoundTag sent = tree.getUpdateTag();

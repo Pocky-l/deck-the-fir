@@ -2,6 +2,8 @@ package com.pockyl.deck_the_fir.tree;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.TickTask;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -15,6 +17,8 @@ import net.minecraft.world.phys.AABB;
 
 import com.pockyl.deck_the_fir.registry.ModContent;
 
+import java.util.function.Predicate;
+
 /**
  * The tree's stand block: what hangs on which hook. Every change goes to the clients around in the update tag with what just
  * happened ({@link Change}), so everyone sees the ornament fly in, the branch dip, the light come on. Everything that only
@@ -24,8 +28,12 @@ public final class FirTreeBlockEntity extends BlockEntity {
     /** Block event: the tree was hit and shakes. */
     public static final int EVENT_SHAKE = 1;
     private static final String CHANGE = "Change";
+    /** The seed the tree grew from: kept on the item, so a tree taken down and put up again is the same tree. */
+    public static final String SEED = "Seed";
 
+    private long seed = java.util.concurrent.ThreadLocalRandom.current().nextLong();
     private final Ornaments ornaments = new Ornaments();
+    private final Decor decor = new Decor();
     private Change change = Change.NONE;
     private boolean loadedOnce;
     /** Whatever the client keeps for this tree (its motion); never touched on the server. */
@@ -35,8 +43,22 @@ public final class FirTreeBlockEntity extends BlockEntity {
         super(ModContent.FIR_TREE_ENTITY, pos, state);
     }
 
+    public long seed() {
+        return seed;
+    }
+
+    /** The shape this tree grew into. */
+    public FirModel model() {
+        return FirModel.of(seed);
+    }
+
     public Ornaments ornaments() {
         return ornaments;
+    }
+
+    /** What the tree is dressed in besides its ornaments. */
+    public Decor decor() {
+        return decor;
     }
 
     /** The last change, as the clients were told; {@link Change#NONE} before any. */
@@ -48,7 +70,8 @@ public final class FirTreeBlockEntity extends BlockEntity {
     public record Change(Kind kind, String hook, String from, int player, int serial) {
         public static final Change NONE = new Change(Kind.NONE, "", "", -1, 0);
 
-        public enum Kind { NONE, HANG, TAKE, MOVE }
+        /** {@code DECOR}: the tree's decorations changed; {@code hook} is the kind's id (empty: all of them), {@code from} "on" or "off". */
+        public enum Kind { NONE, HANG, TAKE, MOVE, DECOR }
 
         CompoundTag save() {
             CompoundTag tag = new CompoundTag();
@@ -75,7 +98,7 @@ public final class FirTreeBlockEntity extends BlockEntity {
 
     /** Hangs one item of {@code stack} on a free hook; false when the hook is taken or unknown. */
     public boolean hang(String hook, ItemStack stack, Player by) {
-        if (stack.isEmpty() || ornaments.has(hook) || FirModel.get().hook(hook) == null) {
+        if (stack.isEmpty() || ornaments.has(hook) || model().hook(hook) == null) {
             return false;
         }
         ornaments.put(hook, stack);
@@ -94,7 +117,7 @@ public final class FirTreeBlockEntity extends BlockEntity {
 
     /** Moves an ornament from one hook to a free one. */
     public boolean move(String from, String to, Player by) {
-        if (!ornaments.has(from) || ornaments.has(to) || FirModel.get().hook(to) == null) {
+        if (!ornaments.has(from) || ornaments.has(to) || model().hook(to) == null) {
             return false;
         }
         ornaments.put(to, ornaments.remove(from));
@@ -102,19 +125,38 @@ public final class FirTreeBlockEntity extends BlockEntity {
         return true;
     }
 
+    /**
+     * Changes the tree's decorations with {@code edit} (false when it changed nothing); {@code kind} is what was changed (null:
+     * the whole dress), {@code on} whether something went on rather than off. Every client is told.
+     */
+    public boolean dress(Predicate<Decor> edit, Decor.Kind kind, boolean on, Player by) {
+        if (!edit.test(decor)) {
+            return false;
+        }
+        changed(new Change(Change.Kind.DECOR, kind == null ? "" : kind.id, on ? "on" : "off", by == null ? -1 : by.getId(), change.serial + 1));
+        return true;
+    }
+
+    /** The block light of everything on the tree: the brighter of its ornaments and its string lights, and a third of the other. */
+    public int light() {
+        int hung = ornaments.light();
+        int strung = decor.light();
+        return Math.min(14, Math.max(hung, strung) + Math.min(hung, strung) / 3);
+    }
+
     private void changed(Change what) {
         change = what;
         setChanged();
         if (level != null && !level.isClientSide) {
-            FirTreeBlock.setLight(level, worldPosition, ornaments.light());
+            FirTreeBlock.setLight(level, worldPosition, light());
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
     }
 
     /** After placing: the light of what the item brought along. */
     public void updateLight() {
-        if (level != null && !level.isClientSide) {
-            FirTreeBlock.setLight(level, worldPosition, ornaments.light());
+        if (level != null && !level.isClientSide && !isRemoved()) {
+            FirTreeBlock.setLight(level, worldPosition, light());
         }
     }
 
@@ -123,7 +165,9 @@ public final class FirTreeBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
+        tag.putLong(SEED, seed);
         tag.put(Ornaments.TAG, ornaments.save());
+        tag.put(Decor.TAG, decor.save());
     }
 
     @Override
@@ -132,17 +176,31 @@ public final class FirTreeBlockEntity extends BlockEntity {
         Ornaments before = null;
         if (loadedOnce && level != null && level.isClientSide) {
             before = new Ornaments();
-            before.load(ornaments.save());
+            before.load(ornaments.save(), model());
         }
-        ornaments.load(tag.getList(Ornaments.TAG, Tag.TAG_COMPOUND));
+        if (tag.contains(SEED)) {
+            seed = tag.getLong(SEED);
+        }
+        ornaments.load(tag.getList(Ornaments.TAG, Tag.TAG_COMPOUND), model());
+        if (tag.contains(Decor.TAG)) {
+            decor.load(tag.getCompound(Decor.TAG));
+        }
         Change previous = change;
         if (tag.contains(CHANGE)) {
             change = Change.load(tag.getCompound(CHANGE));
         }
         if (before != null && change.serial != previous.serial) {
-            TreeEvents.get().changed(this, before, change);
+            if (change.kind == Change.Kind.DECOR) {
+                TreeEvents.get().dressed(this, Decor.Kind.byId(change.hook), !"off".equals(change.from), change.player);
+            } else {
+                TreeEvents.get().changed(this, before, change);
+            }
         }
         loadedOnce = true;
+        // Read while in the world (a command, a structure, a schematic): the blocks' light follows on the next tick.
+        if (level instanceof ServerLevel server) {
+            server.getServer().tell(new TickTask(server.getServer().getTickCount(), this::updateLight));
+        }
     }
 
     @Override

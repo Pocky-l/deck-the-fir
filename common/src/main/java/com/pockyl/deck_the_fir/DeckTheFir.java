@@ -31,5 +31,7 @@ public final class DeckTheFir {
     /** The mod's items in the shared creative tab. */
     public static void fillTab(CreativeModeTab.Output output) {
         output.accept(ModContent.FIR_TREE_ITEM);
+        output.accept(ModContent.STAR_TOPPER);
+        ModContent.BAUBLES.forEach(output::accept);
     }
 }

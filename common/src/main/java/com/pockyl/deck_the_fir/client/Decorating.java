@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
@@ -11,6 +12,7 @@ import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 import com.pockyl.deck_the_fir.station.FirStation;
+import com.pockyl.deck_the_fir.tree.Decor;
 import com.pockyl.deck_the_fir.tree.FirModel;
 import com.pockyl.deck_the_fir.tree.FirTreeBlockEntity;
 import com.pockyl.diegesis.api.client.NodeView;
@@ -21,6 +23,7 @@ import com.pockyl.diegesis.api.event.SceneEvent;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * The local player decorating a tree. Each hook is a node of the scene that rides on its branch; the hooks on the far side
@@ -45,7 +48,8 @@ final class Decorating implements StationBehavior {
     private enum Mode { NONE, HANG, TAKE, PRESSED, DRAG }
 
     private final StationView view;
-    private final FirModel model = FirModel.get();
+    /** The shape of the tree at this station; a tree whose seed the server sends later is taken up in {@link #frame}. */
+    private FirModel model;
     private final NodeView[] nodes;
     private final boolean[] front;
     private final ItemStack[] tooltips;
@@ -68,11 +72,13 @@ final class Decorating implements StationBehavior {
 
     Decorating(StationView view) {
         this.view = view;
-        List<FirModel.Hook> hooks = model.hooks();
-        nodes = new NodeView[hooks.size()];
-        front = new boolean[hooks.size()];
-        tooltips = new ItemStack[hooks.size()];
-        // Every node starts switched on.
+        FirTreeBlockEntity tree = tree();
+        model = tree != null ? tree.model() : FirModel.of(0L);
+        int slots = FirModel.maxHooks();
+        nodes = new NodeView[slots];
+        front = new boolean[slots];
+        tooltips = new ItemStack[slots];
+        // Every node starts switched on; the frame switches off those this tree has no hook for.
         java.util.Arrays.fill(front, true);
     }
 
@@ -81,10 +87,108 @@ final class Decorating implements StationBehavior {
     }
 
     @Override
-    public void onSceneReady(StationView view) {
+    public void onOpen(StationView view) {
+        view.showOverlay(new DecorPanel(this::tree, this));
+    }
+
+    // --- Dressing the tree from the panel -------------------------------------------------------------------------------
+
+    /** When the hand that dresses the tree goes back to rest, by the motion's clock; below zero while it rests. */
+    private float dressingUntil = -1.0F;
+
+    void addPiece(Decor.Piece piece) {
+        CompoundTag data = new CompoundTag();
+        data.put(FirStation.PIECE, piece.save());
+        dress(FirStation.ADD, data, decor -> decor.add(piece), piece);
+    }
+
+    void setPiece(Decor.Piece piece) {
+        CompoundTag data = new CompoundTag();
+        data.put(FirStation.PIECE, piece.save());
+        dress(FirStation.SET, data, decor -> decor.set(piece), piece);
+    }
+
+    void removePiece(Decor.Piece piece) {
+        CompoundTag data = new CompoundTag();
+        data.putInt(FirStation.PIECE_ID, piece.id());
+        dress(FirStation.REMOVE, data, decor -> decor.remove(piece.id()), piece);
+    }
+
+    /** Puts on {@code pieces} instead of what the tree wears: a ready dress, or a step back. */
+    void dressAll(List<Decor.Piece> pieces) {
+        CompoundTag data = new CompoundTag();
+        ListTag list = new ListTag();
+        for (Decor.Piece piece : pieces) {
+            list.add(piece.save());
+        }
+        data.put(FirStation.PIECES, list);
+        dress(FirStation.ALL, data, decor -> decor.setAll(pieces), null);
+    }
+
+    /**
+     * Changes the tree's decorations: at once here (the tree shows it while the server's word is on its way) and on the server
+     * for everyone. The player's model reaches into the branches meanwhile, both hands at the work, where the decoration lies.
+     */
+    private void dress(String op, CompoundTag data, Predicate<Decor> edit, Decor.Piece piece) {
+        FirTreeBlockEntity tree = tree();
+        if (tree == null || !edit.test(tree.decor())) {
+            return;
+        }
+        data.putString(FirStation.OP, op);
+        view.sendAction(FirStation.DECOR, data);
+        TreeMotion motion = TreeMotion.of(tree);
+        int hook = dressingHook(motion, piece);
+        if (hook >= 0 && view.holdNode(FirScene.NODE + hook)) {
+            view.playGesture("drape");
+            dressingUntil = motion.time + 1.3F;
+        }
+    }
+
+    /**
+     * The hook the dressing hand goes to: one on the side towards the camera, about halfway up the decoration's band (halfway up
+     * the tree for a whole dress).
+     */
+    private int dressingHook(TreeMotion motion, Decor.Piece piece) {
         List<FirModel.Hook> hooks = model.hooks();
+        Set<Integer> band = piece == null || piece.whole() ? null : DecorDraw.bandTiers(model, piece);
+        float middle = 24.0F;
+        if (band != null) {
+            float sum = 0.0F;
+            int count = 0;
+            for (int i = 0; i < hooks.size(); i++) {
+                if (band.contains(hooks.get(i).tier())) {
+                    sum += motion.pose.hook(hooks.get(i), new Vector3f()).y;
+                    count++;
+                }
+            }
+            middle = count == 0 ? middle : sum / count;
+        }
+        int best = -1;
+        float bestScore = Float.MAX_VALUE;
+        Vector3f at = new Vector3f();
+        float ex = eye.x - CENTRE_X;
+        float ez = eye.z - CENTRE_Z;
+        float el = Math.max(1.0E-3F, (float) Math.sqrt(ex * ex + ez * ez));
         for (int i = 0; i < hooks.size(); i++) {
-            nodes[i] = view.node(FirScene.NODE + hooks.get(i).id()).orElse(null);
+            if (!front[i] || hooks.get(i).isTop()) {
+                continue;
+            }
+            motion.pose.hook(hooks.get(i), at);
+            float length = Math.max(1.0E-3F, (float) Math.sqrt(at.x * at.x + at.z * at.z));
+            float facing = (at.x * ex + at.z * ez) / (length * el);
+            float score = Math.abs(at.y - middle) * 0.15F - facing;
+            if (score < bestScore) {
+                bestScore = score;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    @Override
+    public void onSceneReady(StationView view) {
+        for (int i = 0; i < nodes.length; i++) {
+            nodes[i] = view.node(FirScene.NODE + i).orElse(null);
         }
     }
 
@@ -96,6 +200,10 @@ final class Decorating implements StationBehavior {
             motion.hovered = null;
             motion.preview = ItemStack.EMPTY;
             motion.dragged = null;
+        }
+        if (dressingUntil >= 0.0F) {
+            view.releaseNode();
+            dressingUntil = -1.0F;
         }
         mode = Mode.NONE;
         carriedSweep = false;
@@ -111,19 +219,34 @@ final class Decorating implements StationBehavior {
             return;
         }
         TreeMotion motion = TreeMotion.of(tree);
+        if (dressingUntil >= 0.0F && motion.time >= dressingUntil) {
+            view.releaseNode();
+            dressingUntil = -1.0F;
+        }
+        if (model != tree.model()) {
+            model = tree.model();
+            java.util.Arrays.fill(tooltips, null);
+        }
         locateCamera();
         List<FirModel.Hook> hooks = model.hooks();
         Vector3f at = scratch;
-        for (int i = 0; i < hooks.size(); i++) {
+        for (int i = 0; i < nodes.length; i++) {
             NodeView node = nodes[i];
             if (node == null) {
                 continue;
             }
+            if (i >= hooks.size()) {
+                if (front[i]) {
+                    node.setEnabled(false);
+                    node.setTooltip(null);
+                    front[i] = false;
+                }
+                continue;
+            }
             FirModel.Hook hook = hooks.get(i);
             motion.pose.hook(hook, at);
-            // moveTo is by how far from the node's place, which is the hook at rest.
-            Vector3fc rest = hook.position();
-            node.moveTo(at.x - rest.x(), at.y - rest.y(), at.z - rest.z(), 0.0F);
+            // moveTo is by how far from the node's place, which is the same for every node.
+            node.moveTo(at.x - FirScene.REST.x(), at.y - FirScene.REST.y(), at.z - FirScene.REST.z(), 0.0F);
             // Only the half of the tree that faces the camera: a hook behind the trunk would be hung on through the needles.
             float dx = at.x + FirScene.CENTRE - CENTRE_X;
             float dz = at.z + FirScene.CENTRE - CENTRE_Z;
@@ -437,8 +560,17 @@ final class Decorating implements StationBehavior {
         return to.sub(dir.mul(along)).length() / along;
     }
 
-    private static String hookOf(String node) {
-        return node != null && node.startsWith(FirScene.NODE) ? node.substring(FirScene.NODE.length()) : null;
+    /** The hook of this tree a node stands for; null for another node or one this tree has no hook for. */
+    private String hookOf(String node) {
+        if (node == null || !node.startsWith(FirScene.NODE)) {
+            return null;
+        }
+        try {
+            int index = Integer.parseInt(node.substring(FirScene.NODE.length()));
+            return index >= 0 && index < model.hooks().size() ? model.hooks().get(index).id() : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     /** What a click hangs: the stack on the cursor, else the one in the hand. */

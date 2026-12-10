@@ -25,6 +25,21 @@ public final class ModGameTests {
     }
 
     @GameTest(template = "empty")
+    public static void treesGrowTheirOwnWay(GameTestHelper helper) {
+        FirTests.treesGrowTheirOwnWay(helper);
+    }
+
+    @GameTest(template = "empty")
+    public static void dressedBySettings(GameTestHelper helper) {
+        FirTests.dressedBySettings(helper);
+    }
+
+    @GameTest(template = "empty")
+    public static void oldDressRead(GameTestHelper helper) {
+        FirTests.oldDressRead(helper);
+    }
+
+    @GameTest(template = "empty")
     public static void oneItemPerHook(GameTestHelper helper) {
         FirTests.oneItemPerHook(helper);
     }

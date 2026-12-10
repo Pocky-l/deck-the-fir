@@ -19,6 +19,21 @@ public final class FabricFirTests implements FabricGameTest {
     }
 
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+    public void treesGrowTheirOwnWay(GameTestHelper helper) {
+        FirTests.treesGrowTheirOwnWay(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+    public void dressedBySettings(GameTestHelper helper) {
+        FirTests.dressedBySettings(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+    public void oldDressRead(GameTestHelper helper) {
+        FirTests.oldDressRead(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
     public void oneItemPerHook(GameTestHelper helper) {
         FirTests.oneItemPerHook(helper);
     }

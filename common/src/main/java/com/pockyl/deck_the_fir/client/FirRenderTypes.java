@@ -15,6 +15,9 @@ final class FirRenderTypes extends RenderType {
      */
     static final RenderType GLOW = of("deck_the_fir_glow", List.of(RENDERTYPE_LIGHTNING_SHADER, LIGHTNING_TRANSPARENCY, CULL,
             LEQUAL_DEPTH_TEST, COLOR_WRITE));
+    /** {@link #GLOW} seen from both sides: the small glows of string lights, turned to the camera by hand. */
+    static final RenderType GLOW_BOTH = of("deck_the_fir_glow_both", List.of(RENDERTYPE_LIGHTNING_SHADER, LIGHTNING_TRANSPARENCY, NO_CULL,
+            LEQUAL_DEPTH_TEST, COLOR_WRITE));
 
     private FirRenderTypes(String name, VertexFormat format, VertexFormat.Mode mode, int bufferSize, boolean crumbling, boolean sort,
             Runnable setup, Runnable clear) {

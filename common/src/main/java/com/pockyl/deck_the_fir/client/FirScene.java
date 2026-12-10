@@ -25,6 +25,8 @@ final class FirScene {
     static final String NODE = "hook_";
     /** Scene pixels from the block's corner to the trunk. */
     static final float CENTRE = 8.0F;
+    /** Where every hook node stands before the frame moves it onto its hook, model pixels. */
+    static final org.joml.Vector3fc REST = new org.joml.Vector3f(0.0F, 24.0F, 0.0F);
 
     private FirScene() {
     }
@@ -40,8 +42,8 @@ final class FirScene {
             throw new IllegalStateException("Cannot read " + PATH, e);
         }
         JsonArray nodes = json.getAsJsonArray("nodes");
-        for (FirModel.Hook hook : FirModel.get().hooks()) {
-            nodes.add(hookNode(hook));
+        for (int i = 0; i < FirModel.maxHooks(); i++) {
+            nodes.add(hookNode(i));
         }
         SceneDefinition scene = SceneDefinition.CODEC.parse(JsonOps.INSTANCE, json)
                 .getOrThrow(false, error -> DeckTheFir.LOGGER.error("The fir's scene is broken: {}", error));
@@ -52,10 +54,10 @@ final class FirScene {
      * A hook's node: no look, a box that takes the hook and what hangs under it, strokes so a press can sweep on to other
      * hooks. It stands where the hook is at rest; {@link Decorating} moves it with the branch.
      */
-    private static JsonObject hookNode(FirModel.Hook hook) {
+    private static JsonObject hookNode(int index) {
         JsonObject node = new JsonObject();
-        node.addProperty("id", NODE + hook.id());
-        node.add("pos", vector(hook.position().x + CENTRE, hook.position().y, hook.position().z + CENTRE));
+        node.addProperty("id", NODE + index);
+        node.add("pos", vector(REST.x() + CENTRE, REST.y(), REST.z() + CENTRE));
         JsonObject collider = new JsonObject();
         collider.add("from", vector(-3.5F, -10.0F, -3.5F));
         collider.add("to", vector(3.5F, 3.0F, 3.5F));

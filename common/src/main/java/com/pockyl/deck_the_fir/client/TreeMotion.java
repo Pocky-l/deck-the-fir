@@ -112,7 +112,7 @@ public final class TreeMotion {
             this.hook = hook;
             this.phase = (hook.id().hashCode() & 0xFFFF) / 65535.0F * (float) (Math.PI * 2.0);
             FirModel.Bone tipBone = hook.bone();
-            FirModel.Bone rootBone = tipBone.parent;
+            FirModel.Bone rootBone = hook.root() == tipBone ? null : hook.root();
             this.tip = tipBone.index;
             this.root = rootBone == null ? -1 : rootBone.index;
             this.yaw = rootBone == null || rootBone.parent == null ? -1 : rootBone.parent.index;
@@ -185,10 +185,11 @@ public final class TreeMotion {
     }
 
     public static TreeMotion of(FirTreeBlockEntity tree) {
-        if (tree.clientState instanceof TreeMotion motion) {
+        FirModel model = tree.model();
+        if (tree.clientState instanceof TreeMotion motion && motion.pose.model() == model) {
             return motion;
         }
-        TreeMotion motion = new TreeMotion(FirModel.get());
+        TreeMotion motion = new TreeMotion(model);
         motion.settle(tree.ornaments());
         tree.clientState = motion;
         return motion;
@@ -256,7 +257,20 @@ public final class TreeMotion {
             step(tree, dt);
         }
         apply();
+        // Now and then, at night, a lit bulb gives off a spark that drifts up and fades.
+        if (sparkleReady && time >= nextSparkle) {
+            sparkleReady = false;
+            nextSparkle = time + 2.0F + random.nextFloat() * 1.5F;
+            if (close && TreeEffects.dark(tree.getLevel())) {
+                TreeEffects.sparkle(tree.getLevel(), toWorld(sparkle, tree.getBlockPos(), facing(tree)));
+            }
+        }
     }
+
+    /** What the tree is dressed in, laid over this tree's limbs. */
+    final DecorDraw.Shapes decor = new DecorDraw.Shapes();
+    /** Needle bones drawn from the snowy copies of their sprays, by bone index (only {@link FirModel.Bone#snowable} ones). */
+    final java.util.BitSet snowy = new java.util.BitSet();
 
     /** The air round the tree: how hard the wind blows on it (0 still, 1 rain, 2 a thunderstorm), eased. */
     final Weather weather = new Weather();
@@ -321,6 +335,14 @@ public final class TreeMotion {
     /** Ends the flights that arrived: a landing knocks its branch down and is heard. */
     /** When the sparkle of a tree just filled goes off (after the last ornament lands); below zero for none. */
     private float celebrateAt = -1.0F;
+    /** When a star landed on the top and a wave of light ran down the string lights; below zero for none. */
+    float pulseAt = -1.0F;
+    /** A bulb picked by the last frame for the next sparkle of the night, in model pixels, and whether one is picked. */
+    final Vector3f sparkle = new Vector3f();
+    boolean sparkleReady;
+    private float nextSparkle;
+    /** Whether the camera is close enough for the night's sparkles; set by the renderer. */
+    boolean close;
 
     void celebrate() {
         celebrateAt = time + 0.45F;
@@ -353,6 +375,8 @@ public final class TreeMotion {
                     TreeSounds.hung(tree, this, hook, flight.stack);
                     if (hook.isTop() && OrnamentKind.isStar(flight.stack)) {
                         TreeSounds.star(tree, this, hook);
+                        TreeEffects.starBurst(tree, this, hook);
+                        pulseAt = time;
                     }
                     if (weight.load >= OrnamentKind.Weight.HEAVY.load) {
                         TreeEffects.needles(tree, this, hook, weight == OrnamentKind.Weight.VERY_HEAVY ? 5 : 3);
@@ -430,11 +454,17 @@ public final class TreeMotion {
     private void apply() {
         float[] turnZ = pose.turnZ;
         for (Branch branch : branches) {
+            if (branch.root >= 0) {
+                turnZ[branch.root] = 0.0F;
+            }
+        }
+        // A limb's root bends with everything on it: its tip fully, its twigs by how far out they sit.
+        for (Branch branch : branches) {
             if (branch.hook.isTop()) {
                 continue;
             }
             if (branch.root >= 0) {
-                turnZ[branch.root] = branch.bend * ROOT_SHARE;
+                turnZ[branch.root] += branch.bend * ROOT_SHARE * branch.hook.leverage();
             }
             turnZ[branch.tip] = branch.bend * (1.0F - ROOT_SHARE);
         }

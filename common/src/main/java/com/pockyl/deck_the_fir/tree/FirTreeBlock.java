@@ -128,7 +128,8 @@ public final class FirTreeBlock extends HorizontalDirectionalBlock implements En
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        return RenderShape.ENTITYBLOCK_ANIMATED;
+        // The stand is a baked model under the base; the tree itself is drawn by its renderer.
+        return state.getValue(PART) == TreePart.BASE ? RenderShape.MODEL : RenderShape.ENTITYBLOCK_ANIMATED;
     }
 
     @Override

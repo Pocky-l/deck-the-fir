@@ -12,7 +12,9 @@
               "function": "minecraft:copy_nbt",
               "source": "block_entity",
               "ops": [
-                {"source": "Ornaments", "target": "BlockEntityTag.Ornaments", "op": "replace"}
+                {"source": "Seed", "target": "BlockEntityTag.Seed", "op": "replace"},
+                {"source": "Ornaments", "target": "BlockEntityTag.Ornaments", "op": "replace"},
+                {"source": "Decor", "target": "BlockEntityTag.Decor", "op": "replace"}
               ]
             }
           ]

@@ -21,8 +21,21 @@ public final class FirStation {
     public static final String SWAP = "swap";
     /** Moves the ornament of {@link #FROM} to {@link #HOOK}. */
     public static final String MOVE = "move";
+    /**
+     * Dresses the tree: data {@link #OP} {@link #ADD} or {@link #SET} with the decoration in {@link #PIECE} (as
+     * {@code Decor.Piece} saves it), {@link #REMOVE} with its {@link #PIECE_ID}, or {@link #ALL} with the whole dress in {@link #PIECES}.
+     */
+    public static final String DECOR = "decor";
     public static final String HOOK = "hook";
     public static final String FROM = "from";
+    public static final String OP = "op";
+    public static final String ADD = "add";
+    public static final String SET = "set";
+    public static final String REMOVE = "remove";
+    public static final String ALL = "all";
+    public static final String PIECE = "piece";
+    public static final String PIECES = "pieces";
+    public static final String PIECE_ID = "id";
 
     private FirStation() {
     }

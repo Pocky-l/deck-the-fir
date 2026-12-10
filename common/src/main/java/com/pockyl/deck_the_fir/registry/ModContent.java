@@ -26,6 +26,9 @@ import java.util.function.BiFunction;
 public final class ModContent {
     public static Block FIR_TREE;
     public static Item FIR_TREE_ITEM;
+    /** A glass bauble in each dye colour, in the dyes' order. */
+    public static final java.util.List<Item> BAUBLES = new java.util.ArrayList<>();
+    public static Item STAR_TOPPER;
     public static BlockEntityType<FirTreeBlockEntity> FIR_TREE_ENTITY;
 
     private ModContent() {
@@ -50,6 +53,14 @@ public final class ModContent {
     public static void items(Sink<Item> sink) {
         FIR_TREE_ITEM = new FirTreeItem(FIR_TREE, new Item.Properties().stacksTo(16));
         sink.register("fir_tree", FIR_TREE_ITEM);
+        BAUBLES.clear();
+        for (net.minecraft.world.item.DyeColor dye : net.minecraft.world.item.DyeColor.values()) {
+            Item bauble = new Item(new Item.Properties());
+            BAUBLES.add(bauble);
+            sink.register(dye.getName() + "_bauble", bauble);
+        }
+        STAR_TOPPER = new Item(new Item.Properties().stacksTo(16));
+        sink.register("star_topper", STAR_TOPPER);
     }
 
     /** Makes block entity types: vanilla's builder takes a supplier type only the loaders can name. */

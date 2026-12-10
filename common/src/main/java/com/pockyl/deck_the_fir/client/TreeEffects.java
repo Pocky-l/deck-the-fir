@@ -49,6 +49,32 @@ final class TreeEffects {
         needles(tree.getLevel(), middle.x, middle.y + 1.4, middle.z, 8, 1.8);
     }
 
+    /** A star set on the top: a burst of light flies out from it. */
+    static void starBurst(FirTreeBlockEntity tree, TreeMotion motion, FirModel.Hook hook) {
+        Level level = tree.getLevel();
+        if (level == null) {
+            return;
+        }
+        Vec3 at = TreeSounds.at(tree, motion, hook);
+        RandomSource random = level.random;
+        for (int i = 0; i < 12; i++) {
+            double angle = Math.PI * 2.0 * i / 12 + random.nextDouble() * 0.3;
+            double rise = (random.nextDouble() - 0.3) * 0.05;
+            level.addParticle(ParticleTypes.END_ROD, at.x, at.y + 0.1, at.z, Math.cos(angle) * 0.07, rise, Math.sin(angle) * 0.07);
+        }
+    }
+
+    /** Whether it is dark enough for the lights' sparkles: night under the sky, or a world without one. */
+    static boolean dark(Level level) {
+        return level != null && (level.isNight() || !level.dimensionType().hasSkyLight());
+    }
+
+    /** One spark from a bulb, drifting up. */
+    static void sparkle(Level level, Vec3 at) {
+        RandomSource random = level.random;
+        level.addParticle(ParticleTypes.END_ROD, at.x, at.y, at.z, (random.nextDouble() - 0.5) * 0.01, 0.012, (random.nextDouble() - 0.5) * 0.01);
+    }
+
     /** Every hook taken: a sparkle rises from each ornament. */
     static void decorated(FirTreeBlockEntity tree, TreeMotion motion) {
         Level level = tree.getLevel();

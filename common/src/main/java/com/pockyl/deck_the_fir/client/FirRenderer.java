@@ -5,16 +5,21 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.ItemTransform;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -31,6 +36,7 @@ import com.pockyl.diegesis.api.client.DiegesisClient;
 
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * Draws a standing fir from its model, every bone where the tree's motion holds it, and each ornament hanging on a short
@@ -38,6 +44,7 @@ import java.util.Map;
  */
 public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity> {
     private static final ResourceLocation TEXTURE = DeckTheFir.id("textures/entity/fir_tree.png");
+    private static final float SNOW_V = FirModel.SNOW_ROWS / 64.0F;
     /** A soft round glow, drawn added onto what is behind it and never hiding anything. */
     /** Segments of a round glow, and their corners. */
     private static final int DISC = 10;
@@ -53,15 +60,18 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
 
     /** The warm colour of the twinkle on a free hook. */
     private static final int GLINT = 0xFFDC80;
-    /** One dark texel of the bark, for the threads. */
-    private static final float THREAD_U = 49.5F / 64.0F;
-    private static final float THREAD_V = 20.5F / 64.0F;
-    /** Thread length and width, model pixels. */
-    private static final float THREAD = 2.0F;
+    /** The gold of the threads: the middle of a one-colour texture of their own. */
+    private static final ResourceLocation THREAD_TEXTURE = DeckTheFir.id("textures/entity/fir_thread.png");
+    /** Thread length and width, model pixels: a thing hangs just under its twig. */
+    private static final float THREAD = 1.0F;
     private static final float THREAD_WIDTH = 0.2F;
     /** Ornament sizes, blocks: a flat item across, a block's edge. */
     private static final float ITEM_SIZE = 0.35F;
     private static final float BLOCK_SIZE = 0.22F;
+    /** Blocks from the camera past which a tree goes without its twigs, fill sprigs, beads and rain. */
+    private static final double DETAIL = 48.0;
+    /** Blocks round the tree's middle that its needles, ornaments and glows can reach, for the test against the view. */
+    private static final double REACH = 2.6;
 
     private final ItemRenderer items;
     private final Matrix4f combined = new Matrix4f();
@@ -70,6 +80,23 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
     private final Vector3f point = new Vector3f();
     private final Vector3f normal = new Vector3f();
     private final Vector3f hook = new Vector3f();
+    /** The packed light of the tree's three blocks, bottom to top. */
+    private final int[] parts = new int[3];
+    /** The turn that shows a star on the top to the camera, model degrees, for the tree being drawn. */
+    private float topperTurn;
+    /**
+     * A star on the top sways slowly to each side of the camera, degrees and radians a second: its facets catch the light
+     * and its thickness shows, and it is never seen edge on.
+     */
+    private static final float TOPPER_SWAY = 28.0F;
+    private static final float TOPPER_SWAY_SPEED = 0.7F;
+    /** How far a star on the top slides down over the tip, model pixels, and how much larger it is than a hung thing. */
+    private static final float TOPPER_SINK = 1.0F;
+    private static final float TOPPER_SIZE = 1.35F;
+    /** Every side a model's quads can face, and none, for {@link #heights}. */
+    private static final Direction[] SIDES = {null, Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
+    /** The lowest and highest point of each item model as the fixed display draws it; see {@link #heights}. */
+    private final Map<BakedModel, float[]> modelHeights = new WeakHashMap<>();
 
     public FirRenderer(BlockEntityRendererProvider.Context context) {
         this.items = context.getItemRenderer();
@@ -77,37 +104,54 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
 
     @Override
     public void render(FirTreeBlockEntity tree, float partialTick, PoseStack poses, MultiBufferSource buffers, int light, int overlay) {
-        TreeMotion motion = TreeMotion.of(tree);
         BlockPos pos = tree.getBlockPos();
         Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
-        boolean near = camera.getPosition().distanceToSqr(pos.getX() + 0.5, pos.getY() + 1.5, pos.getZ() + 0.5) < TreeMotion.NEAR * TreeMotion.NEAR;
+        // Drawn off screen too (it is three blocks tall), so a tree out of the view is left out here.
+        if (!inView(camera, pos)) {
+            return;
+        }
+        TreeMotion motion = TreeMotion.of(tree);
+        double distance = camera.getPosition().distanceToSqr(pos.getX() + 0.5, pos.getY() + 1.5, pos.getZ() + 0.5);
+        boolean near = distance < TreeMotion.NEAR * TreeMotion.NEAR;
+        boolean detail = distance < DETAIL * DETAIL;
+        motion.close = distance < 24.0 * 24.0;
+        Vector3f toCamera = new Vector3f((float) (camera.getPosition().x - pos.getX() - 0.5), 0.0F, (float) (camera.getPosition().z - pos.getZ() - 0.5))
+                .rotateY((float) Math.toRadians(-TreeMotion.turn(tree.getBlockState().getValue(FirTreeBlock.FACING))));
+        topperTurn = (float) Math.toDegrees(Math.atan2(toCamera.x, toCamera.z)) + TOPPER_SWAY * (float) Math.sin(motion.time * TOPPER_SWAY_SPEED);
         motion.update(tree, near);
+        Level level = tree.getLevel();
+        parts[0] = light;
+        parts[1] = LevelRenderer.getLightColor(level, pos.above());
+        parts[2] = LevelRenderer.getLightColor(level, pos.above(2));
+        // Glows are for the dark: by day they only tint, at night they shine.
+        float dark = 1.0F - (1.0F - level.getSkyDarken() / 11.0F) * (LightTexture.sky(light) / 15.0F);
+        float glows = 0.25F + 0.75F * Math.max(0.0F, Math.min(1.0F, dark));
         Direction facing = tree.getBlockState().getValue(FirTreeBlock.FACING);
         poses.pushPose();
         poses.translate(0.5F, 0.0F, 0.5F);
         poses.mulPose(Axis.YP.rotationDegrees(TreeMotion.turn(facing)));
         poses.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutout(TEXTURE));
-        drawTree(motion, poses, consumer, light);
+        drawTree(motion, poses, consumer, detail);
         Map<String, ItemStack> hung = tree.ornaments().all();
         FirModel model = motion.pose.model();
-        // Threads first, while the tree's buffer is the one being filled.
+        VertexConsumer threads = buffers.getBuffer(RenderType.entityCutout(THREAD_TEXTURE));
         for (Map.Entry<String, ItemStack> entry : hung.entrySet()) {
             FirModel.Hook at = model.hook(entry.getKey());
-            if (at != null && shows(motion, at.id())) {
-                drawThread(poses, consumer, motion.pose.hook(at, hook), motion.branch(at.id()), light);
+            if (at != null && shows(motion, at.id()) && !topper(at.id(), entry.getValue())) {
+                drawThread(poses, threads, motion.pose.hook(at, hook), motion.branch(at.id()), lightAt(hook.y));
             }
         }
         if (motion.dragged != null) {
-            drawThread(poses, consumer, hook.set(motion.dragAt), null, light);
+            drawThread(poses, threads, hook.set(motion.dragAt), null, lightAt(hook.y));
         }
-        Level level = tree.getLevel();
+        DecorDraw.draw(tree, motion, poses, buffers, parts, glows, detail, facing, camera);
         for (Map.Entry<String, ItemStack> entry : hung.entrySet()) {
             FirModel.Hook at = model.hook(entry.getKey());
             if (at != null && shows(motion, at.id())) {
                 motion.pose.hook(at, hook);
                 boolean lit = at.id().equals(motion.hovered);
-                drawOrnament(level, at.id(), entry.getValue(), poses, buffers, lit ? LightTexture.FULL_BRIGHT : light, lit ? 1.15F : 1.0F, 0.0F,
+                drawOrnament(level, at.id(), entry.getValue(), poses, buffers, lit ? LightTexture.FULL_BRIGHT : lightAt(hook.y), lit ? 1.15F : 1.0F, 0.0F,
                         motion.branch(at.id()));
             }
         }
@@ -115,7 +159,7 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         for (TreeMotion.Branch branch : motion.branches) {
             if (branch.glow > 0.0F && shows(motion, branch.hook.id()) && hung.containsKey(branch.hook.id())) {
                 motion.pose.hook(branch.hook, hook);
-                drawLight(level, poses, buffers, facing, camera, branch, motion.time);
+                drawLight(level, poses, buffers, facing, camera, branch, motion.time, glows);
             }
         }
         if (motion.dragged != null) {
@@ -129,7 +173,7 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
                 // A thing flying off shrinks as it goes into its player's hands; one flying on turns into its own place.
                 float size = flight.landing ? 1.0F : 1.0F - 0.5F * t;
                 float spin = (1.0F - t) * 200.0F;
-                drawOrnament(level, flight.landing ? entry.getKey() : "off", flight.stack, poses, buffers, light, size, spin, null);
+                drawOrnament(level, flight.landing ? entry.getKey() : "off", flight.stack, poses, buffers, lightAt(hook.y), size, spin, null);
             }
         }
         if (motion.hovered != null) {
@@ -144,6 +188,39 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
             }
         }
         poses.popPose();
+    }
+
+    /**
+     * Whether the tree can be in the picture: the angle from the view's middle to the tree is inside half the screen's
+     * diagonal field of view, widened by what the tree's size covers at its distance.
+     */
+    private static boolean inView(Camera camera, BlockPos pos) {
+        double dx = pos.getX() + 0.5 - camera.getPosition().x;
+        double dy = pos.getY() + 1.6 - camera.getPosition().y;
+        double dz = pos.getZ() + 0.5 - camera.getPosition().z;
+        double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (distance < REACH * 2.0) {
+            return true;
+        }
+        Vector3f look = camera.getLookVector();
+        double cos = (dx * look.x() + dy * look.y() + dz * look.z()) / distance;
+        Minecraft minecraft = Minecraft.getInstance();
+        double aspect = Math.max(1.0, minecraft.getWindow().getWidth() / (double) Math.max(1, minecraft.getWindow().getHeight()));
+        // Room for a wider view from sprinting or a potion, and for a zoom mod's narrower one never mattering.
+        double halfFov = Math.toRadians(minecraft.options.fov().get() * 1.3 / 2.0);
+        double halfDiagonal = Math.atan(Math.tan(Math.min(halfFov, Math.toRadians(85.0))) * Math.sqrt(1.0 + aspect * aspect));
+        double size = Math.asin(Math.min(1.0, REACH / distance));
+        return Math.acos(Math.max(-1.0, Math.min(1.0, cos))) <= halfDiagonal + size;
+    }
+
+    /** A star on the top stands on the leader's tip, turned to the viewer, instead of hanging on a thread. */
+    private static boolean topper(String hook, ItemStack stack) {
+        return "top".equals(hook) && OrnamentKind.isStar(stack);
+    }
+
+    /** The light at {@code y} model pixels up the tree: the block it is in. */
+    private int lightAt(float y) {
+        return parts[Math.max(0, Math.min(2, (int) (y / 16.0F)))];
     }
 
     /** Whether a hung ornament is drawn on its hook: not while it is dragged, flies in, or was just taken. */
@@ -174,12 +251,16 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
      * to its branch's beat. On the top a star gets rays as well.
      */
     private void drawLight(Level level, PoseStack poses, MultiBufferSource buffers, Direction facing, Camera camera, TreeMotion.Branch branch,
-            float time) {
+            float time, float glows) {
         boolean star = branch.hook.isTop() && OrnamentKind.isStar(branch.stack);
         float twinkle = 0.72F + 0.17F * (float) Math.sin(time * 1.7F + branch.phase) + 0.11F * (float) Math.sin(time * 4.3F + branch.phase * 2.3F);
-        boolean block = items.getModel(branch.stack, level, null, 0).isGui3d();
-        // The middle of what hangs there, swung with it.
-        float down = THREAD + (block ? BLOCK_SIZE : ITEM_SIZE) * 8.0F;
+        BakedModel model = items.getModel(branch.stack, level, null, 0);
+        boolean topper = topper(branch.hook.id(), branch.stack);
+        float[] heights = heights(model);
+        float pixels = scale(model.isGui3d(), topper) * 16.0F;
+        float middle = (heights[0] + heights[1]) / 2.0F;
+        // The middle of what hangs there, model pixels under the hook (over it for a star on the top), swung with it.
+        float down = topper ? TOPPER_SINK - pixels * (middle - heights[0]) : THREAD + pixels * (heights[1] - middle);
         float sx = (float) Math.sin(Math.toRadians(branch.swingX));
         float sz = (float) Math.sin(Math.toRadians(branch.swingZ));
         poses.pushPose();
@@ -188,7 +269,7 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         // A little towards the camera, so the ornament itself does not cut the glow in half.
         poses.translate(0.0F, 0.0F, -2.0F);
         int color = OrnamentGlow.colour(branch.stack);
-        float strength = Math.min(1.0F, 0.3F + branch.glow * 0.5F) * twinkle;
+        float strength = Math.min(1.0F, 0.3F + branch.glow * 0.5F) * twinkle * (star ? Math.max(0.6F, glows) : glows);
         VertexConsumer glow = buffers.getBuffer(FirRenderTypes.GLOW);
         Matrix4f pose = poses.last().pose();
         disc(glow, pose, (star ? 9.0F : 6.0F) * (0.92F + 0.08F * twinkle), color, strength * 0.7F);
@@ -261,13 +342,17 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         consumer.vertex(point.x, point.y, point.z).color(r, g, b, a).endVertex();
     }
 
-    private void drawTree(TreeMotion motion, PoseStack poses, VertexConsumer consumer, int light) {
+    private void drawTree(TreeMotion motion, PoseStack poses, VertexConsumer consumer, boolean detail) {
         PoseStack.Pose last = poses.last();
         List<FirModel.Bone> bones = motion.pose.model().bones();
         for (FirModel.Bone bone : bones) {
-            if (bone.quads.isEmpty()) {
+            if (bone.quads.isEmpty() || !detail && bone.detail) {
                 continue;
             }
+            int light = lightAt(bone.pivot.y);
+            // A snowy bone takes the copy of its sprays with snow painted on their tops: on the faces turned up only, so
+            // snow is never seen from under a tier.
+            float snow = bone.snowable && motion.snowy.get(bone.index) ? SNOW_V : 0.0F;
             Matrix4f matrix = motion.pose.matrix(bone);
             last.pose().mul(matrix, combined);
             last.normal().mul(boneNormals.set(matrix), normals);
@@ -275,9 +360,10 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
                 normals.transform(normal.set(quad.normal()));
                 float[] p = quad.positions();
                 float[] uv = quad.uvs();
+                float shift = quad.normal().y() > 0.0F ? snow : 0.0F;
                 for (int i = 0; i < 4; i++) {
                     combined.transformPosition(point.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]));
-                    consumer.vertex(point.x, point.y, point.z, 1.0F, 1.0F, 1.0F, 1.0F, uv[i * 2], uv[i * 2 + 1],
+                    consumer.vertex(point.x, point.y, point.z, 1.0F, 1.0F, 1.0F, 1.0F, uv[i * 2], uv[i * 2 + 1] + shift,
                             OverlayTexture.NO_OVERLAY, light, normal.x, normal.y, normal.z);
                 }
             }
@@ -322,7 +408,7 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
 
     private void threadVertex(Matrix4f pose, VertexConsumer consumer, float x, float y, float z, int light) {
         pose.transformPosition(point.set(x, y, z));
-        consumer.vertex(point.x, point.y, point.z, 1.0F, 1.0F, 1.0F, 1.0F, THREAD_U, THREAD_V, OverlayTexture.NO_OVERLAY, light,
+        consumer.vertex(point.x, point.y, point.z, 1.0F, 1.0F, 1.0F, 1.0F, 0.5F, 0.5F, OverlayTexture.NO_OVERLAY, light,
                 normal.x, normal.y, normal.z);
     }
 
@@ -335,27 +421,70 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         if (stack.isEmpty()) {
             return;
         }
-        boolean block = items.getModel(stack, level, null, 0).isGui3d();
-        float across = (block ? BLOCK_SIZE : ITEM_SIZE) * size;
-        // The fixed display draws an item a block across and a block at half size.
-        float scale = block ? across * 2.0F : across;
+        BakedModel model = items.getModel(stack, level, null, 0);
+        boolean block = model.isGui3d();
+        boolean topper = topper(seedOf, stack);
+        float scale = scale(block, topper) * size;
         int seed = seedOf.hashCode() * 31 + 17;
         // A flat thing shows its face outwards from the trunk, a little turned by its own seed, never edge on to the viewer.
         float outward = Math.abs(hook.x) + Math.abs(hook.z) < 2.0F ? 180.0F : (float) Math.toDegrees(Math.atan2(hook.x, hook.z));
         float turn = block ? (seed & 0xFFFF) / 65535.0F * 360.0F + spin : outward + ((seed & 0xFFFF) / 65535.0F - 0.5F) * 60.0F + spin;
         float tilt = ((seed >>> 16) & 0xFF) / 255.0F * 16.0F - 8.0F;
+        if (topper) {
+            turn = topperTurn + spin;
+            tilt = 0.0F;
+        }
+        float[] heights = heights(model);
         poses.pushPose();
         poses.translate(hook.x, hook.y, hook.z);
         swing(poses, swing);
-        poses.translate(0.0F, -THREAD, 0.0F);
+        // Hung by its real top (a bauble's loop, a lantern's handle) just under the thread; a star on the top stands on its foot,
+        // slid over the tip.
+        poses.translate(0.0F, topper ? -TOPPER_SINK : -THREAD, 0.0F);
         poses.scale(16.0F, 16.0F, 16.0F);
-        poses.translate(0.0F, -across / 2.0F, 0.0F);
+        poses.translate(0.0F, -scale * (topper ? heights[0] : heights[1]), 0.0F);
         poses.mulPose(Axis.YP.rotationDegrees(turn));
         poses.mulPose(Axis.ZP.rotationDegrees(tilt));
         poses.scale(scale, scale, scale);
         int glow = OrnamentKind.glows(stack) ? LightTexture.FULL_BRIGHT : light;
         items.renderStatic(stack, ItemDisplayContext.FIXED, glow, OverlayTexture.NO_OVERLAY, poses, buffers, level, seed);
         poses.popPose();
+    }
+
+    /** Blocks a unit of the fixed display takes on the tree: a flat item, a block (drawn at half size), a star on the top. */
+    private static float scale(boolean block, boolean topper) {
+        return (block ? BLOCK_SIZE * 2.0F : ITEM_SIZE) * (topper ? TOPPER_SIZE : 1.0F);
+    }
+
+    /**
+     * The lowest and highest point of an item's model as its fixed display draws it, in display units with the model's middle
+     * at 0, worked out once per model from its quads. A model drawn by its own renderer (a chest, a shield) has no quads and
+     * counts as a block. A turn of the display about x or z is left out: no hung thing's model has one.
+     */
+    private float[] heights(BakedModel model) {
+        return modelHeights.computeIfAbsent(model, m -> {
+            float low = Float.MAX_VALUE;
+            float high = -Float.MAX_VALUE;
+            RandomSource random = RandomSource.create();
+            for (Direction side : SIDES) {
+                random.setSeed(42L);
+                for (BakedQuad quad : m.getQuads(null, side, random)) {
+                    int[] vertices = quad.getVertices();
+                    int stride = vertices.length / 4;
+                    for (int i = 0; i < 4; i++) {
+                        float y = Float.intBitsToFloat(vertices[i * stride + 1]);
+                        low = Math.min(low, y);
+                        high = Math.max(high, y);
+                    }
+                }
+            }
+            if (low > high) {
+                low = 0.0F;
+                high = 1.0F;
+            }
+            ItemTransform fixed = m.getTransforms().getTransform(ItemDisplayContext.FIXED);
+            return new float[] {fixed.translation.y() + fixed.scale.y() * (low - 0.5F), fixed.translation.y() + fixed.scale.y() * (high - 0.5F)};
+        });
     }
 
     @Override
