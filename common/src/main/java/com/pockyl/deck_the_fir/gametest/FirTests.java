@@ -286,38 +286,49 @@ public final class FirTests {
         return data;
     }
 
-    /** A click on a free hook hangs one of what the hand holds; a click on the ornament puts it back into the inventory. */
-    public static void hangFromHandAndTakeBack(GameTestHelper helper) {
+    /**
+     * A click on a free hook hangs one of the cursor's stack, never what the hand holds; a take, however it was clicked, puts the
+     * ornament back into the inventory at once.
+     */
+    public static void hangFromCursorAndTakeBack(GameTestHelper helper) {
         FirTreeBlockEntity tree = place(helper, new ItemStack(ModContent.FIR_TREE_ITEM));
         Player player = helper.makeMockPlayer();
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.APPLE, 3));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COOKIE, 5));
         String hook = firstHook();
         FirLogic.act(tree, player, FirStation.HANG, hookData(hook));
-        helper.assertTrue(tree.ornaments().get(hook).is(Items.APPLE), "Nothing hangs on the hook");
-        helper.assertTrue(player.getMainHandItem().getCount() == 2, "The hand holds " + player.getMainHandItem().getCount());
+        helper.assertFalse(tree.ornaments().has(hook), "The hand's cookie was hung with an empty cursor");
+        helper.assertTrue(player.getMainHandItem().getCount() == 5, "The hand gave " + (5 - player.getMainHandItem().getCount()));
+        player.containerMenu.setCarried(new ItemStack(Items.APPLE, 3));
         FirLogic.act(tree, player, FirStation.HANG, hookData(hook));
-        helper.assertTrue(player.getMainHandItem().getCount() == 2, "A taken hook used up an apple");
-        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        helper.assertTrue(tree.ornaments().get(hook).is(Items.APPLE), "Nothing hangs on the hook");
+        helper.assertTrue(player.containerMenu.getCarried().getCount() == 2, "The cursor holds " + player.containerMenu.getCarried().getCount());
+        FirLogic.act(tree, player, FirStation.HANG, hookData(hook));
+        helper.assertTrue(player.containerMenu.getCarried().getCount() == 2, "A taken hook used up an apple");
         FirLogic.act(tree, player, FirStation.TAKE, hookData(hook));
         helper.assertFalse(tree.ornaments().has(hook), "The apple still hangs");
         helper.assertTrue(player.getInventory().countItem(Items.APPLE) == 1, "The inventory holds " + player.getInventory().countItem(Items.APPLE));
+        helper.assertTrue(player.containerMenu.getCarried().getCount() == 2, "The take touched the cursor's stack");
         helper.succeed();
     }
 
-    /** The cursor's stack goes before the hand's; a swap hangs the new thing and gives the old one back. */
-    public static void cursorFirstAndSwap(GameTestHelper helper) {
+    /** A swap hangs one of the cursor's stack and gives the old one back; with an empty cursor it changes nothing. */
+    public static void cursorOnlyAndSwap(GameTestHelper helper) {
         FirTreeBlockEntity tree = place(helper, new ItemStack(ModContent.FIR_TREE_ITEM));
         Player player = helper.makeMockPlayer();
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.APPLE, 2));
         player.containerMenu.setCarried(new ItemStack(Items.GOLD_NUGGET, 2));
         String hook = firstHook();
         FirLogic.act(tree, player, FirStation.HANG, hookData(hook));
-        helper.assertTrue(tree.ornaments().get(hook).is(Items.GOLD_NUGGET), "The hand's apple was hung before the cursor's nugget");
+        helper.assertTrue(tree.ornaments().get(hook).is(Items.GOLD_NUGGET), "The cursor's nugget was not hung");
         player.containerMenu.setCarried(ItemStack.EMPTY);
         FirLogic.act(tree, player, FirStation.SWAP, hookData(hook));
-        helper.assertTrue(tree.ornaments().get(hook).is(Items.APPLE), "The swap did not hang the apple");
-        helper.assertTrue(player.getMainHandItem().getCount() == 1, "The swap used " + (2 - player.getMainHandItem().getCount()) + " apples");
+        helper.assertTrue(tree.ornaments().get(hook).is(Items.GOLD_NUGGET), "A swap with an empty cursor hung the hand's apple");
+        player.containerMenu.setCarried(new ItemStack(Items.COOKIE, 2));
+        FirLogic.act(tree, player, FirStation.SWAP, hookData(hook));
+        helper.assertTrue(tree.ornaments().get(hook).is(Items.COOKIE), "The swap did not hang the cookie");
+        helper.assertTrue(player.containerMenu.getCarried().getCount() == 1, "The swap used " + (2 - player.containerMenu.getCarried().getCount()) + " cookies");
         helper.assertTrue(player.getInventory().countItem(Items.GOLD_NUGGET) == 1, "The nugget did not come back");
+        helper.assertTrue(player.getMainHandItem().getCount() == 2, "The swap used the hand's apples");
         helper.succeed();
     }
 

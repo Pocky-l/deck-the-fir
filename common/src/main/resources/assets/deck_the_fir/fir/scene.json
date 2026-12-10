@@ -14,29 +14,12 @@
     }
   },
   "player": {
-    "$comment": "The player sees their own model (self: body): it stands beside the tree, to the left of what the camera sees (walk.beside), idles merrily (on.idle), walks round the tree to each hook a gesture plays at and hangs it from past the hook, away from the camera (walk.follow, aside), goes back after a while (linger), and fades while it stands between the camera and the cursor (fade).",
+    "$comment": "The players' models are played by the mod's own code (a Diegesis puppet, client/FirFigures): where they stand, what they do, how they hang an ornament. Here only: the player sees their own (self: body), always whole, and what the cursor carries is in its hand, not over the tree (tool.hold_items).",
     "fit": "any",
     "self": "body",
-    "fade": 0.3,
-    "idle": "merry",
-    "walk": {"gap": 11, "max_distance": 7, "round": 27, "beside": 70, "follow": true, "linger": 3.5, "aside": 28},
-    "reach": {"rise": 10, "max_stretch": 1.35, "lean": 30},
-    "poses": {
-      "merry": {"body": [-2, 0, 0], "head": [-8, 0, 0], "right_arm": [-18, -10, 0], "left_arm": [-18, -10, 0]},
-      "admire": {"body": [-6, 0, 3], "head": [-26, 0, 12], "right_arm": [-24, -12, 0], "left_arm": [-24, -12, 0]},
-      "sway": {"body": [0, 0, 7], "head": [-10, 0, -10], "right_arm": [-14, -8, 0], "left_arm": [-14, -8, 0]},
-      "hop": {"head": [-12, 0, 0], "offset": [0, 2.5, 0], "right_arm": [10, 30, 0], "left_arm": [10, 30, 0]},
-      "hang": {"body": [-3, 0, 0], "head": [-12, 0, 0]}
-    },
-    "gestures": {
-      "drape": {"seconds": 1.2, "circle": 4, "period": 0.6, "both_hands": true},
-      "place": {"seconds": 1.1, "move": [0, 1.5, 0], "bob": 1.4, "period": 0.55, "pose": "hang"},
-      "admire": {"seconds": 2.8, "pose": "admire"},
-      "sway": {"seconds": 2.0, "pose": "sway"},
-      "hop": {"seconds": 0.55, "pose": "hop"}
-    },
-    "on": {"stroke": "none", "idle": "admire,sway,hop"}
+    "reach": {"tool": {"hold_items": true}}
   },
+  "clear_view": {"entities": false},
   "work_plane": 0,
   "interface": {"hide_player": false, "inventory_panel": false, "sounds": false, "highlight_color": "#00FFFFFF", "hover_outline": false},
   "inventory_drawer": {"layout": "hotbar", "always_open": true, "carry_size": 2.0, "empty_slot": false},

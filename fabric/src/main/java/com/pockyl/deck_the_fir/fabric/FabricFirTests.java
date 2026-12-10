@@ -49,13 +49,13 @@ public final class FabricFirTests implements FabricGameTest {
     }
 
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-    public void hangFromHandAndTakeBack(GameTestHelper helper) {
-        FirTests.hangFromHandAndTakeBack(helper);
+    public void hangFromCursorAndTakeBack(GameTestHelper helper) {
+        FirTests.hangFromCursorAndTakeBack(helper);
     }
 
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-    public void cursorFirstAndSwap(GameTestHelper helper) {
-        FirTests.cursorFirstAndSwap(helper);
+    public void cursorOnlyAndSwap(GameTestHelper helper) {
+        FirTests.cursorOnlyAndSwap(helper);
     }
 
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)

@@ -98,10 +98,9 @@ public final class FirLogic implements StationLogic {
         }
     }
 
-    /** What a click hangs: the stack on the cursor, else the one in the hand. */
+    /** What a click hangs: the stack on the cursor only; what the hand holds is there for the world and is never hung. */
     static ItemStack selection(Player player) {
-        ItemStack carried = player.containerMenu.getCarried();
-        return carried.isEmpty() ? player.getMainHandItem() : carried;
+        return player.containerMenu.getCarried();
     }
 
     private static void giveBack(Player player, ItemStack stack) {

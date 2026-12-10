@@ -30,11 +30,13 @@ import java.util.function.Predicate;
  * of the trunk are switched off, so a press there turns the tree instead.
  *
  * <ul>
- *   <li>A press on a free hook hangs one of what the player holds (the cursor's stack, else the hand's); held down and swept
- *   over the tree, it hangs one on each free hook passed.</li>
- *   <li>A press on an ornament with nothing to hang takes it back; dragged, it goes along to the free hook it is let go
- *   over. With something to hang, a press on an ornament swaps the two.</li>
- *   <li>A sweep from a free hook with nothing to hang, or one with Shift down, takes back every ornament passed.</li>
+ *   <li>A click on a free hook hangs one of the stack on the cursor, never more, however long the button is held. What the
+ *   hand holds is never hung: a sword or a torch in the hand is not meant for the tree; the player picks what to hang
+ *   onto the cursor.</li>
+ *   <li>A right click or a Shift click on an ornament takes it off at once, also one still waiting for the model's hand;
+ *   held down and swept, every ornament passed comes off.</li>
+ *   <li>A plain click on an ornament with nothing on the cursor takes it back too; dragged, it goes along to the free hook it
+ *   is let go over. With something on the cursor, a click on an ornament swaps the two.</li>
  * </ul>
  */
 final class Decorating implements StationBehavior {
@@ -45,7 +47,7 @@ final class Decorating implements StationBehavior {
     /** Model pixels from a hook down to the middle of what hangs on it, where a sweep aims for a taken hook. */
     private static final float HANGING_MIDDLE = 5.0F;
 
-    private enum Mode { NONE, HANG, TAKE, PRESSED, DRAG }
+    private enum Mode { NONE, TAKE, PRESSED, DRAG }
 
     private final StationView view;
     /** The shape of the tree at this station; a tree whose seed the server sends later is taken up in {@link #frame}. */
@@ -55,15 +57,8 @@ final class Decorating implements StationBehavior {
     private final ItemStack[] tooltips;
     private Mode mode = Mode.NONE;
     private String pressed;
-    /** Hooks this sweep already worked on. */
+    /** Ornaments this taking sweep already took off. */
     private final Set<String> swept = new HashSet<>();
-    /** How many more this sweep may hang, as far as the client knows. */
-    private int left;
-    /**
-     * A sweep with a stack on the cursor. The library sends no strokes then (the press is offered to {@link #onItemClick}), so
-     * the frame follows the held button and the cursor itself.
-     */
-    private boolean carriedSweep;
     /** The camera, in scene pixels, and the station's axes in the world, set each frame. */
     private final Vector3f eye = new Vector3f();
     private final Matrix3f toScene = new Matrix3f();
@@ -93,25 +88,22 @@ final class Decorating implements StationBehavior {
 
     // --- Dressing the tree from the panel -------------------------------------------------------------------------------
 
-    /** When the hand that dresses the tree goes back to rest, by the motion's clock; below zero while it rests. */
-    private float dressingUntil = -1.0F;
-
     void addPiece(Decor.Piece piece) {
         CompoundTag data = new CompoundTag();
         data.put(FirStation.PIECE, piece.save());
-        dress(FirStation.ADD, data, decor -> decor.add(piece), piece);
+        dress(FirStation.ADD, data, decor -> decor.add(piece));
     }
 
     void setPiece(Decor.Piece piece) {
         CompoundTag data = new CompoundTag();
         data.put(FirStation.PIECE, piece.save());
-        dress(FirStation.SET, data, decor -> decor.set(piece), piece);
+        dress(FirStation.SET, data, decor -> decor.set(piece));
     }
 
     void removePiece(Decor.Piece piece) {
         CompoundTag data = new CompoundTag();
         data.putInt(FirStation.PIECE_ID, piece.id());
-        dress(FirStation.REMOVE, data, decor -> decor.remove(piece.id()), piece);
+        dress(FirStation.REMOVE, data, decor -> decor.remove(piece.id()));
     }
 
     /** Puts on {@code pieces} instead of what the tree wears: a ready dress, or a step back. */
@@ -122,67 +114,20 @@ final class Decorating implements StationBehavior {
             list.add(piece.save());
         }
         data.put(FirStation.PIECES, list);
-        dress(FirStation.ALL, data, decor -> decor.setAll(pieces), null);
+        dress(FirStation.ALL, data, decor -> decor.setAll(pieces));
     }
 
     /**
      * Changes the tree's decorations: at once here (the tree shows it while the server's word is on its way) and on the server
-     * for everyone. The player's model reaches into the branches meanwhile, both hands at the work, where the decoration lies.
+     * for everyone.
      */
-    private void dress(String op, CompoundTag data, Predicate<Decor> edit, Decor.Piece piece) {
+    private void dress(String op, CompoundTag data, Predicate<Decor> edit) {
         FirTreeBlockEntity tree = tree();
         if (tree == null || !edit.test(tree.decor())) {
             return;
         }
         data.putString(FirStation.OP, op);
         view.sendAction(FirStation.DECOR, data);
-        TreeMotion motion = TreeMotion.of(tree);
-        int hook = dressingHook(motion, piece);
-        if (hook >= 0 && view.holdNode(FirScene.NODE + hook)) {
-            view.playGesture("drape");
-            dressingUntil = motion.time + 1.3F;
-        }
-    }
-
-    /**
-     * The hook the dressing hand goes to: one on the side towards the camera, about halfway up the decoration's band (halfway up
-     * the tree for a whole dress).
-     */
-    private int dressingHook(TreeMotion motion, Decor.Piece piece) {
-        List<FirModel.Hook> hooks = model.hooks();
-        Set<Integer> band = piece == null || piece.whole() ? null : DecorDraw.bandTiers(model, piece);
-        float middle = 24.0F;
-        if (band != null) {
-            float sum = 0.0F;
-            int count = 0;
-            for (int i = 0; i < hooks.size(); i++) {
-                if (band.contains(hooks.get(i).tier())) {
-                    sum += motion.pose.hook(hooks.get(i), new Vector3f()).y;
-                    count++;
-                }
-            }
-            middle = count == 0 ? middle : sum / count;
-        }
-        int best = -1;
-        float bestScore = Float.MAX_VALUE;
-        Vector3f at = new Vector3f();
-        float ex = eye.x - CENTRE_X;
-        float ez = eye.z - CENTRE_Z;
-        float el = Math.max(1.0E-3F, (float) Math.sqrt(ex * ex + ez * ez));
-        for (int i = 0; i < hooks.size(); i++) {
-            if (!front[i] || hooks.get(i).isTop()) {
-                continue;
-            }
-            motion.pose.hook(hooks.get(i), at);
-            float length = Math.max(1.0E-3F, (float) Math.sqrt(at.x * at.x + at.z * at.z));
-            float facing = (at.x * ex + at.z * ez) / (length * el);
-            float score = Math.abs(at.y - middle) * 0.15F - facing;
-            if (score < bestScore) {
-                bestScore = score;
-                best = i;
-            }
-        }
-        return best;
     }
 
     @Override
@@ -201,12 +146,7 @@ final class Decorating implements StationBehavior {
             motion.preview = ItemStack.EMPTY;
             motion.dragged = null;
         }
-        if (dressingUntil >= 0.0F) {
-            view.releaseNode();
-            dressingUntil = -1.0F;
-        }
         mode = Mode.NONE;
-        carriedSweep = false;
         swept.clear();
     }
 
@@ -219,10 +159,6 @@ final class Decorating implements StationBehavior {
             return;
         }
         TreeMotion motion = TreeMotion.of(tree);
-        if (dressingUntil >= 0.0F && motion.time >= dressingUntil) {
-            view.releaseNode();
-            dressingUntil = -1.0F;
-        }
         if (model != tree.model()) {
             model = tree.model();
             java.util.Arrays.fill(tooltips, null);
@@ -266,9 +202,7 @@ final class Decorating implements StationBehavior {
             }
         }
         ItemStack carried = carried();
-        if (carriedSweep) {
-            sweepCarried(tree, motion, carried);
-        } else if (!carried.isEmpty() && mode == Mode.NONE) {
+        if (!carried.isEmpty() && mode == Mode.NONE) {
             // Nodes are not hovered with a stack on the cursor: the free hook under it is found here.
             hovered(tree, motion, cursorPoint().map(point -> pick(tree, motion, point, false)).orElse(null));
         }
@@ -303,11 +237,11 @@ final class Decorating implements StationBehavior {
         TreeMotion motion = TreeMotion.of(tree);
         if (event instanceof SceneEvent.Hover hover) {
             hovered(tree, motion, hookOf(hover.node()));
-        } else if (event instanceof SceneEvent.Stroke stroke && stroke.button() == 0) {
+        } else if (event instanceof SceneEvent.Stroke stroke && (stroke.button() == 0 || stroke.button() == 1)) {
             String hook = hookOf(stroke.node());
             switch (stroke.phase()) {
                 case HOVER -> hovered(tree, motion, hook);
-                case START -> start(tree, motion, hook);
+                case START -> start(tree, motion, hook, stroke.button());
                 case MOVE -> move(tree, motion, stroke.point());
                 case END -> end(tree, motion, stroke.point());
             }
@@ -316,49 +250,39 @@ final class Decorating implements StationBehavior {
 
     /**
      * A press on a hook with a stack on the cursor, or that stack let go over a hook after it was dragged out of the hotbar:
-     * hangs one, or swaps, and goes on as a sweep while the button is held.
+     * hangs one, or swaps; a right press or one with Shift takes off what hangs there instead. One press, one ornament: a held
+     * button hangs nothing more, so a slip of the mouse never fills a row of hooks.
      */
     @Override
     public boolean onItemClick(StationView view, String node, ItemStack stack, int button, boolean shift) {
         FirTreeBlockEntity tree = tree();
         String hook = hookOf(node);
-        if (tree == null || hook == null || button != 0 || stack.isEmpty() || mode != Mode.NONE && !carriedSweep) {
+        if (tree == null || hook == null || stack.isEmpty() || mode != Mode.NONE) {
             return false;
         }
         TreeMotion motion = TreeMotion.of(tree);
-        swept.clear();
-        swept.add(hook);
-        left = stack.getCount();
-        if (tree.ornaments().has(hook) && !motion.hidden.containsKey(hook)) {
+        if (button == 1 || shift) {
+            return take(tree, motion, takeTarget(tree, motion, hook));
+        }
+        if (button != 0) {
+            return false;
+        }
+        if (motion.waitsFor(hook)) {
+            // The model is on its way to hang one there.
+            return true;
+        }
+        if (takenHere(tree, motion, hook)) {
             swap(tree, motion, hook, stack);
         } else {
             hang(tree, motion, hook, stack);
         }
-        mode = Mode.HANG;
-        carriedSweep = true;
         return true;
-    }
-
-    private void sweepCarried(FirTreeBlockEntity tree, TreeMotion motion, ItemStack carried) {
-        if (carried.isEmpty() || left <= 0 || !leftButtonHeld()) {
-            carriedSweep = false;
-            mode = Mode.NONE;
-            swept.clear();
-            return;
-        }
-        cursorPoint().map(point -> pick(tree, motion, point, false)).filter(swept::add)
-                .ifPresent(hook -> hang(tree, motion, hook, carried));
     }
 
     /** A point on the line from the camera through the cursor, in scene pixels: where it crosses a level plane near the camera. */
     private java.util.Optional<Vector3f> cursorPoint() {
         java.util.Optional<Vector3f> below = view.cursorOn(eye.y - 16.0F);
         return below.isPresent() ? below : view.cursorOn(eye.y + 16.0F);
-    }
-
-    private static boolean leftButtonHeld() {
-        return org.lwjgl.glfw.GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().getWindow(),
-                org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
     }
 
     private static ItemStack carried() {
@@ -377,48 +301,33 @@ final class Decorating implements StationBehavior {
         }
     }
 
-    private void start(FirTreeBlockEntity tree, TreeMotion motion, String hook) {
+    /**
+     * A press with nothing on the cursor ({@code button} 0 left, 1 right). Right, or left with Shift: off at once, and every
+     * ornament passed while the button is held. Left on an ornament: a click takes it back, a drag carries it. Left on a free
+     * hook: nothing, an empty cursor hangs nothing.
+     */
+    private void start(FirTreeBlockEntity tree, TreeMotion motion, String hook, int button) {
         swept.clear();
+        pressed = null;
+        mode = Mode.NONE;
         if (hook == null) {
-            mode = Mode.NONE;
             return;
         }
-        ItemStack selection = selection();
-        left = selection.getCount();
-        boolean taken = tree.ornaments().has(hook) && !motion.hidden.containsKey(hook);
-        pressed = hook;
-        swept.add(hook);
-        if (Screen.hasShiftDown()) {
+        if (button == 1 || Screen.hasShiftDown()) {
             mode = Mode.TAKE;
-            if (taken) {
-                take(tree, motion, hook);
-            }
-        } else if (taken) {
-            if (selection.isEmpty()) {
-                mode = Mode.PRESSED;
-            } else {
-                mode = Mode.HANG;
-                swap(tree, motion, hook, selection);
-            }
-        } else if (!selection.isEmpty()) {
-            mode = Mode.HANG;
-            hang(tree, motion, hook, selection);
-        } else {
-            mode = Mode.TAKE;
+            String target = takeTarget(tree, motion, hook);
+            swept.add(target);
+            take(tree, motion, target);
+        } else if (takenHere(tree, motion, hook) && !motion.waitsFor(hook)) {
+            pressed = hook;
+            mode = Mode.PRESSED;
         }
     }
 
     private void move(FirTreeBlockEntity tree, TreeMotion motion, Vector3fc point) {
         switch (mode) {
-            case HANG -> {
-                String hook = pick(tree, motion, point, false);
-                ItemStack selection = selection();
-                if (hook != null && left > 0 && !selection.isEmpty() && swept.add(hook)) {
-                    hang(tree, motion, hook, selection);
-                }
-            }
             case TAKE -> {
-                String hook = pick(tree, motion, point, true);
+                String hook = under(tree, motion, point, true);
                 if (hook != null && swept.add(hook)) {
                     take(tree, motion, hook);
                 }
@@ -475,9 +384,7 @@ final class Decorating implements StationBehavior {
             return;
         }
         send(FirStation.HANG, hook);
-        motion.flyOn(hook, selection, ClientTreeEvents.nearCamera(tree, motion, at));
-        view.playGesture("place");
-        left--;
+        hangOne(tree, motion, at, selection);
     }
 
     private void swap(FirTreeBlockEntity tree, TreeMotion motion, String hook, ItemStack selection) {
@@ -490,18 +397,56 @@ final class Decorating implements StationBehavior {
         }
         send(FirStation.SWAP, hook);
         motion.hide(hook);
-        motion.flyOn(hook, selection, ClientTreeEvents.nearCamera(tree, motion, at));
-        view.playGesture("place");
-        left--;
+        hangOne(tree, motion, at, selection);
     }
 
-    private void take(FirTreeBlockEntity tree, TreeMotion motion, String hook) {
-        if (!tree.ornaments().has(hook) || motion.hidden.containsKey(hook)) {
-            return;
+    /**
+     * One of {@code selection} goes onto {@code hook}: the local player's model carries it there and hangs it, and only then does
+     * it show; where the model cannot (it is not animated here) it flies there from the camera at once, as before.
+     */
+    private void hangOne(FirTreeBlockEntity tree, TreeMotion motion, FirModel.Hook hook, ItemStack selection) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        Vector3f fromCamera = ClientTreeEvents.nearCamera(tree, motion, hook);
+        if (player == null || !ModelHang.queue(tree, motion, hook, selection, player.getUUID(), fromCamera)) {
+            motion.flyOn(hook.id(), selection, fromCamera);
+        }
+    }
+
+    /**
+     * Takes what hangs on {@code hook} off at once, back to the inventory: no walk, no waiting for the model. One still on its
+     * way in the model's hand (see-through on its branch) comes back too, and the model forgets it. False for nothing there.
+     */
+    /**
+     * The ornament a take means: the one on the pressed hook, or on its way there; else the one nearest the cursor's line, as a
+     * sweep picks (the branches sway, and a press on an ornament can land on the free hook beside it).
+     */
+    private String takeTarget(FirTreeBlockEntity tree, TreeMotion motion, String hook) {
+        if (takenHere(tree, motion, hook) || motion.waitsFor(hook)) {
+            return hook;
+        }
+        return cursorPoint().map(point -> pick(tree, motion, point, true)).orElse(hook);
+    }
+
+    private boolean take(FirTreeBlockEntity tree, TreeMotion motion, String hook) {
+        if (hook == null) {
+            return false;
+        }
+        if (motion.waitsFor(hook)) {
+            send(FirStation.TAKE, hook);
+            ModelHang.forget(tree, motion, hook);
+            return true;
+        }
+        if (!takenHere(tree, motion, hook)) {
+            return false;
         }
         send(FirStation.TAKE, hook);
         motion.hide(hook);
-        view.playGesture("take");
+        return true;
+    }
+
+    /** Whether an ornament hangs on {@code hook} as far as this client shows: not one just taken. */
+    private static boolean takenHere(FirTreeBlockEntity tree, TreeMotion motion, String hook) {
+        return tree.ornaments().has(hook) && !motion.hidden.containsKey(hook);
     }
 
     private void send(String action, String hook) {
@@ -526,7 +471,7 @@ final class Decorating implements StationBehavior {
                 continue;
             }
             boolean has = tree.ornaments().has(hook.id()) && !motion.hidden.containsKey(hook.id());
-            if (has != taken || !taken && motion.flights.containsKey(hook.id())) {
+            if (has != taken || !taken && motion.flights.containsKey(hook.id()) || motion.waitsFor(hook.id())) {
                 continue;
             }
             float off = off(motion, hook, point, taken ? HANGING_MIDDLE : 0.0F);
@@ -536,6 +481,35 @@ final class Decorating implements StationBehavior {
             }
         }
         return best;
+    }
+
+    /**
+     * The hook a sweep is over, as {@link #pick} finds it, but only when it is the one nearest the cursor of all the hooks facing
+     * the camera, free or taken: a click on one hook never goes on to its free neighbour while the button is still down, and a
+     * sweep works one hook at a time, the one under the cursor.
+     */
+    private String under(FirTreeBlockEntity tree, TreeMotion motion, Vector3fc point, boolean taken) {
+        List<FirModel.Hook> hooks = model.hooks();
+        String best = null;
+        boolean bestFits = false;
+        float bestOff = SWEEP_REACH;
+        for (int i = 0; i < hooks.size(); i++) {
+            FirModel.Hook hook = hooks.get(i);
+            if (!front[i]) {
+                continue;
+            }
+            boolean has = tree.ornaments().has(hook.id()) && !motion.hidden.containsKey(hook.id());
+            boolean waits = motion.waitsFor(hook.id());
+            float off = off(motion, hook, point, has ? HANGING_MIDDLE : 0.0F);
+            if (off < bestOff) {
+                bestOff = off;
+                best = hook.id();
+                // A hook the model is on its way to counts as taken (it can be taken back), one just taken as neither.
+                bestFits = taken ? has || waits
+                        : !has && !waits && !motion.flights.containsKey(hook.id()) && !motion.hidden.containsKey(hook.id());
+            }
+        }
+        return bestFits ? best : null;
     }
 
     /** How far (radians) {@code hook} is off the line from the camera through {@code point} (scene pixels). */
@@ -573,13 +547,11 @@ final class Decorating implements StationBehavior {
         }
     }
 
-    /** What a click hangs: the stack on the cursor, else the one in the hand. */
+    /**
+     * What a click hangs: the stack on the cursor only. What the hand holds is never hung: an item selected in the hotbar is
+     * there for the world, not for the tree.
+     */
     static ItemStack selection() {
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null) {
-            return ItemStack.EMPTY;
-        }
-        ItemStack carried = player.containerMenu.getCarried();
-        return carried.isEmpty() ? player.getMainHandItem() : carried;
+        return carried();
     }
 }

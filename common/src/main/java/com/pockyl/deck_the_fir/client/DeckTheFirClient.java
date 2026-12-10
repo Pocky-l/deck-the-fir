@@ -13,5 +13,6 @@ public final class DeckTheFirClient {
         TreeEvents.set(new ClientTreeEvents());
         FirScene.register();
         DiegesisClient.registerBehavior(FirStation.ID, Decorating::new);
+        DiegesisClient.registerPuppet(FirStation.ID, FirFigures::create);
     }
 }

@@ -205,11 +205,6 @@ final class DecorDraw {
         return tiers;
     }
 
-    /** The tiers (as {@link FirModel.Limb#tier}) a decoration's band covers on a tree. */
-    static Set<Integer> bandTiers(FirModel model, Decor.Piece piece) {
-        return new HashSet<>(band(tiers(model), piece).keySet());
-    }
-
     /** The tiers of a decoration's band, from the bottom: at least the one nearest its middle. */
     static TreeMap<Integer, List<FirModel.Limb>> band(TreeMap<Integer, List<FirModel.Limb>> every, Decor.Piece piece) {
         if (piece.whole()) {

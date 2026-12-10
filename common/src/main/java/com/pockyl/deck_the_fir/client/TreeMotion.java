@@ -61,6 +61,10 @@ public final class TreeMotion {
     final Branch[] branches;
     private final Map<String, Branch> byHook = new HashMap<>();
     private long lastNanos;
+    /** The most (seconds) an ornament waits for the player's model to hang it before it flies on by itself. */
+    static final float WAIT_FOR_HAND = 14.0F;
+    /** An ornament let go by the model's hand starts this far (pixels) under the hand's tip: in the fist, by its thread. */
+    private static final float HAND_TO_THREAD = 1.0F;
     /** Seconds since this motion began, the clock of flights. */
     float time;
 
@@ -75,6 +79,9 @@ public final class TreeMotion {
     final Map<String, Flight> flights = new HashMap<>();
     /** Hooks whose ornament the local player just took or moved, hidden until the server agrees, by when they show again. */
     final Map<String, Float> hidden = new HashMap<>();
+    /** The work each waiting ornament's model was given, by hook, and whose model it is: so a take can call it off. */
+    final Map<String, com.pockyl.diegesis.api.client.ModelWork> handWork = new HashMap<>();
+    final Map<String, java.util.UUID> handOf = new HashMap<>();
     private int outFlights;
     private final Vector3f landing = new Vector3f();
     private final Vector3f flightEnd = new Vector3f();
@@ -143,6 +150,11 @@ public final class TreeMotion {
         float progress(float now) {
             return Math.min(1.0F, (now - start) / seconds);
         }
+
+        /** Whether it waits for the player's model to hang it ({@link #await}): it is nowhere to be seen until then. */
+        boolean waits() {
+            return start == Float.POSITIVE_INFINITY;
+        }
     }
 
     TreeMotion(FirModel model) {
@@ -208,9 +220,10 @@ public final class TreeMotion {
     private void targets(Ornaments ornaments) {
         for (Branch branch : branches) {
             ItemStack stack = ornaments.get(branch.hook.id());
-            if (stack.isEmpty()) {
-                Flight flight = flights.get(branch.hook.id());
-                stack = flight != null && flight.landing && flight.progress(time) >= 1.0F ? flight.stack : ItemStack.EMPTY;
+            Flight flight = flights.get(branch.hook.id());
+            if (flight != null && flight.landing) {
+                // On its way, or waiting for the model's hand: the branch carries it once it is there.
+                stack = flight.progress(time) >= 1.0F ? flight.stack : ItemStack.EMPTY;
             }
             if (stack != branch.stack) {
                 branch.stack = stack;
@@ -231,6 +244,12 @@ public final class TreeMotion {
         float dt = lastNanos == 0L ? 0.0F : Math.min(0.1F, (now - lastNanos) / 1.0E9F);
         lastNanos = now;
         time += dt;
+        for (Map.Entry<String, Flight> entry : new java.util.ArrayList<>(flights.entrySet())) {
+            if (entry.getValue().waits() && time > entry.getValue().seconds) {
+                // The model never came to hang it: it flies on by itself.
+                hungByHand(entry.getKey(), null);
+            }
+        }
         land(tree);
         targets(tree.ornaments());
         if (!hidden.isEmpty()) {
@@ -415,6 +434,50 @@ public final class TreeMotion {
         Vector3f end = pose.hook(at, landing);
         float seconds = 0.28F + Math.min(0.22F, end.distance(from) / 300.0F);
         flights.put(hook, new Flight(stack.copyWithCount(1), new Vector3f(from), null, time, seconds, true));
+    }
+
+    /**
+     * {@code stack} goes onto {@code hook} when the player's model hangs it ({@link #hungByHand}): until then it is nowhere, and its
+     * branch carries nothing. {@code fallback} (model pixels) is where it flies on from if the hand never comes, after
+     * {@link #WAIT_FOR_HAND} seconds at most.
+     */
+    void await(String hook, ItemStack stack, Vector3f fallback) {
+        flights.put(hook, new Flight(stack.copyWithCount(1), new Vector3f(fallback), null, Float.POSITIVE_INFINITY, time + WAIT_FOR_HAND,
+                true));
+    }
+
+    /**
+     * The model's hand let go of the ornament waiting for {@code hook} at {@code hand} (model pixels; null: the model never got
+     * there): it goes onto its hook from there, quickly from a hand at the hook, and lands as any other.
+     */
+    void hungByHand(String hook, Vector3f hand) {
+        Flight waiting = flights.get(hook);
+        if (waiting == null || !waiting.waits()) {
+            return;
+        }
+        flights.remove(hook);
+        FirModel.Hook at = pose.model().hook(hook);
+        if (at == null) {
+            return;
+        }
+        Vector3f from = hand != null ? hand.add(0.0F, -HAND_TO_THREAD, 0.0F) : waiting.from;
+        float distance = pose.hook(at, landing).distance(from);
+        float seconds = hand != null && distance < 6.0F ? 0.06F + distance * 0.03F : 0.28F + Math.min(0.22F, distance / 300.0F);
+        flights.put(hook, new Flight(waiting.stack, new Vector3f(from), null, time, seconds, true));
+    }
+
+    /** Whether an ornament waits for the player's model to hang it on {@code hook}. */
+    boolean waitsFor(String hook) {
+        Flight flight = flights.get(hook);
+        return flight != null && flight.waits();
+    }
+
+    /** The ornament waiting for {@code hook} will not be hung after all (taken, or another one is there): it is forgotten. */
+    void stopWaiting(String hook) {
+        Flight waiting = flights.get(hook);
+        if (waiting != null && waiting.waits()) {
+            flights.remove(hook);
+        }
     }
 
     /** Sends {@code stack} off the tree from {@code from} towards wherever {@code to} says (model pixels). */

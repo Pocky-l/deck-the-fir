@@ -60,6 +60,11 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
 
     /** The warm colour of the twinkle on a free hook. */
     private static final int GLINT = 0xFFDC80;
+    /** The glint's rays and core (model pixels): a small soft spark that marks the hook without hiding the needles round it. */
+    private static final float GLINT_RAY = 2.0F;
+    private static final float GLINT_DISC = 0.9F;
+    /** An ornament clicked onto a hook and on its way there in the model's hand: drawn see-through on its branch. */
+    private static final int AWAITED = 0x70FFFFFF;
     /** The gold of the threads: the middle of a one-colour texture of their own. */
     private static final ResourceLocation THREAD_TEXTURE = DeckTheFir.id("textures/entity/fir_thread.png");
     /** Thread length and width, model pixels: a thing hangs just under its twig. */
@@ -168,7 +173,13 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         }
         for (Map.Entry<String, TreeMotion.Flight> entry : motion.flights.entrySet()) {
             TreeMotion.Flight flight = entry.getValue();
-            if (motion.flightAt(entry.getKey(), flight, hook) != null) {
+            FirModel.Hook waiting = flight.waits() ? model.hook(entry.getKey()) : null;
+            if (waiting != null) {
+                // Clicked, and on its way in the model's hand: see-through on its branch until the hand gets there.
+                motion.pose.hook(waiting, hook);
+                drawOrnament(level, waiting.id(), flight.stack, poses, DiegesisClient.tinted(buffers, AWAITED), lightAt(hook.y), 1.0F, 0.0F,
+                        motion.branch(waiting.id()));
+            } else if (!flight.waits() && motion.flightAt(entry.getKey(), flight, hook) != null) {
                 float t = flight.progress(motion.time);
                 // A thing flying off shrinks as it goes into its player's hands; one flying on turns into its own place.
                 float size = flight.landing ? 1.0F : 1.0F - 0.5F * t;
@@ -202,8 +213,9 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         if (distance < REACH * 2.0) {
             return true;
         }
-        Vector3f look = camera.getLookVector();
-        double cos = (dx * look.x() + dy * look.y() + dz * look.z()) / distance;
+        // From the angles the level is drawn with: Forge's camera-angles event sets those and leaves the look vector behind.
+        net.minecraft.world.phys.Vec3 look = net.minecraft.world.phys.Vec3.directionFromRotation(camera.getXRot(), camera.getYRot());
+        double cos = (dx * look.x + dy * look.y + dz * look.z) / distance;
         Minecraft minecraft = Minecraft.getInstance();
         double aspect = Math.max(1.0, minecraft.getWindow().getWidth() / (double) Math.max(1, minecraft.getWindow().getHeight()));
         // Room for a wider view from sprinting or a potion, and for a zoom mod's narrower one never mattering.
@@ -235,14 +247,14 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         faceCamera(poses, facing, Minecraft.getInstance().gameRenderer.getMainCamera());
         // A little towards the camera, so the needles round the hook do not hide it.
         poses.translate(0.0F, 0.0F, -3.0F);
-        float pulse = 1.0F + 0.2F * (float) Math.sin(time * 6.0F);
+        float pulse = 1.0F + 0.12F * (float) Math.sin(time * 4.0F);
         VertexConsumer glow = buffers.getBuffer(FirRenderTypes.GLOW);
         Matrix4f pose = poses.last().pose();
-        float turn = (float) Math.toRadians(time * 40.0F);
+        float turn = (float) Math.toRadians(time * 25.0F);
         for (int ray = 0; ray < 4; ray++) {
-            ray(glow, pose, turn + ray * (float) (Math.PI / 2.0), 4.5F * pulse, 0.7F, GLINT, 0.9F);
+            ray(glow, pose, turn + ray * (float) (Math.PI / 2.0), GLINT_RAY * pulse, 0.4F, GLINT, 0.45F);
         }
-        disc(glow, pose, 2.0F * pulse, GLINT, 1.0F);
+        disc(glow, pose, GLINT_DISC * pulse, GLINT, 0.55F);
         poses.popPose();
     }
 

@@ -11,10 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   face you as you place it. Every tree grows its own way: its height, how full it is, its tiers and branches.
 - The fir is thick with layered needle sprays in deep fir greens, dark inside the crown and fresh at the branch tips.
 - Ornaments hang on the branch ends and on the side twigs along the longer branches.
-- Decorate it with anything you own: right-click the tree and click a branch to hang one of what you hold. Hold the
-  button and sweep over the tree to hang one on every free branch you pass, or drag a stack from the hotbar onto a branch.
-- Click an ornament with an empty hand to take it back, drag it to move it to another branch, click it while holding
-  something else to swap the two. Shift and a sweep takes back everything you pass.
+- Decorate it with anything you own: right-click the tree, pick up a stack with the cursor and click a branch to hang
+  one of it, or drag a stack from the hotbar onto a branch. One click hangs one, and the item you hold in your hand is
+  never hung by itself.
+- Right-click an ornament, or Shift-click it, to take it off at once, even one you are still carrying to its branch;
+  hold the button and sweep to take off everything you pass. Click an ornament with an empty cursor to take it back,
+  drag it to move it to another branch, click it with something else on the cursor to swap the two.
 - Walk round the tree with A and D or by dragging, go up and down it with W and S, coming nearer as the tree narrows to
   its top; zoom in with the wheel.
 - Dress the tree from the ribbon at the right edge: add string lights, tinsel, beads, tinsel rain and snow, as many
@@ -25,9 +27,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - String lights light up the room. A new tree is bare, ready for your own dress.
 - Five ready dresses on the panel's ribbon, one click each: classic red and gold, Nordic white and silver with snow, candy
   cane, Victorian gold and wine, and rainbow; and the bare tree.
-- You see yourself at the tree: you stand beside it, look it over now and then, walk round to each branch you hang
-  something on and hang it there, and fade away when you are in the way of the view. Two players at one tree keep out of
-  each other's way.
+- You see yourself at the tree, always whole: click a branch and the ornament shows on it see-through while you carry it
+  there in your hand, bow to a low branch or stretch on tiptoe for a high one, a little short at first, and hang it. It
+  turns solid the moment your hand lets go, and you step back to see how it looks.
+- While you think, you pass the time calmly by the tree: you look it up and down, count the ornaments, smell the needles,
+  straighten a crooked one, sway to a tune. You stand for a couple of minutes, then sit down for a few, with a cookie or
+  nodding off now and then.
+- Two players at one tree are fond of each other: they wave, catch each other's eye and look away shyly, hold hands, stroll
+  hand in hand, hug, pat each other on the head, waltz, share a cookie, sing, or doze off on the other's shoulder. They
+  make way for each other as they work.
+- A small soft spark marks the free branch under the cursor.
 - Glass baubles in all 16 dye colours (a glass pane, a dye and a gold nugget make four): round, glossy, with a gold cap
   and loop. A gold Star Topper, a thick faceted star that stands on the tip of the tree, turns slowly to whoever looks
   at it and shines.

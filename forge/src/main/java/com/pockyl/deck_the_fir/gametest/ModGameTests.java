@@ -55,13 +55,13 @@ public final class ModGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void hangFromHandAndTakeBack(GameTestHelper helper) {
-        FirTests.hangFromHandAndTakeBack(helper);
+    public static void hangFromCursorAndTakeBack(GameTestHelper helper) {
+        FirTests.hangFromCursorAndTakeBack(helper);
     }
 
     @GameTest(template = "empty")
-    public static void cursorFirstAndSwap(GameTestHelper helper) {
-        FirTests.cursorFirstAndSwap(helper);
+    public static void cursorOnlyAndSwap(GameTestHelper helper) {
+        FirTests.cursorOnlyAndSwap(helper);
     }
 
     @GameTest(template = "empty")

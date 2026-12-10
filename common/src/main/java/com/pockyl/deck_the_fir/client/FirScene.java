@@ -51,8 +51,8 @@ final class FirScene {
     }
 
     /**
-     * A hook's node: no look, a box that takes the hook and what hangs under it, strokes so a press can sweep on to other
-     * hooks. It stands where the hook is at rest; {@link Decorating} moves it with the branch.
+     * A hook's node: no look, a box that takes the hook and what hangs under it, strokes (also with Shift) so a press can
+     * sweep on to other hooks. It stands where the hook is at rest; {@link Decorating} moves it with the branch.
      */
     private static JsonObject hookNode(int index) {
         JsonObject node = new JsonObject();
@@ -63,6 +63,8 @@ final class FirScene {
         collider.add("to", vector(3.5F, 3.0F, 3.5F));
         node.add("collider", collider);
         node.addProperty("strokes", true);
+        // Shift + click takes an ornament off: the press must reach the hook, not pass through to a slot behind it.
+        node.addProperty("shift_strokes", true);
         node.addProperty("precise", true);
         return node;
     }

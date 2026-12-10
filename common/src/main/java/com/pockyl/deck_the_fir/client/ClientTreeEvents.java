@@ -37,15 +37,20 @@ final class ClientTreeEvents implements TreeEvents {
                     left(tree, motion, hook, old, mine, by);
                 }
                 ItemStack now = tree.ornaments().get(hook.id());
-                if (!now.isEmpty()) {
+                if (!now.isEmpty() && !mine && by instanceof net.minecraft.world.entity.player.Player player && !motion.waitsFor(hook.id())
+                        && ModelHang.queue(tree, motion, hook, now, player.getUUID(), handOf(tree, by))) {
+                    // Another player's model carries it there and hangs it; it shows when it does.
+                } else if (!now.isEmpty()) {
                     motion.flyOn(hook.id(), now, mine || by == null ? nearCamera(tree, motion, hook) : handOf(tree, by));
                 }
                 if (!before.isFull(tree.model()) && tree.ornaments().isFull(tree.model())) {
                     motion.celebrate();
+                    FirFigures.celebrate(tree.getBlockPos());
                 }
             }
             case TAKE -> {
                 motion.reveal(hook.id());
+                ModelHang.forget(tree, motion, hook.id());
                 left(tree, motion, hook, before.get(hook.id()), mine, by);
             }
             case MOVE -> {
@@ -66,6 +71,10 @@ final class ClientTreeEvents implements TreeEvents {
     @Override
     public void dressed(FirTreeBlockEntity tree, com.pockyl.deck_the_fir.tree.Decor.Kind kind, boolean on, int by) {
         TreeMotion.of(tree).shake(tree, on ? 0.3F : 0.18F);
+        Entity who = by >= 0 && tree.getLevel() != null ? tree.getLevel().getEntity(by) : null;
+        if (who != null) {
+            FirFigures.dressed(tree.getBlockPos(), who.getUUID(), on);
+        }
         net.minecraft.core.BlockPos pos = tree.getBlockPos();
         TreeSounds.brushed(tree, pos.getX() + 0.5, pos.getY() + 1.5, pos.getZ() + 0.5, on ? 0.7F : 0.45F);
     }
