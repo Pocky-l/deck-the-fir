@@ -1195,5 +1195,37 @@
         0.45
       ]
     }
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "deck_the_fir:size": 0.1
+      },
+      "model": "deck_the_fir:item/fir_tree_tiny"
+    },
+    {
+      "predicate": {
+        "deck_the_fir:size": 0.2
+      },
+      "model": "deck_the_fir:item/fir_tree_small"
+    },
+    {
+      "predicate": {
+        "deck_the_fir:size": 0.3
+      },
+      "model": "deck_the_fir:item/fir_tree"
+    },
+    {
+      "predicate": {
+        "deck_the_fir:size": 0.4
+      },
+      "model": "deck_the_fir:item/fir_tree_tall"
+    },
+    {
+      "predicate": {
+        "deck_the_fir:size": 0.5
+      },
+      "model": "deck_the_fir:item/fir_tree_grand"
+    }
+  ]
 }

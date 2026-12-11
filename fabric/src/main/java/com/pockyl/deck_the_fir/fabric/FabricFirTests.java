@@ -67,4 +67,24 @@ public final class FabricFirTests implements FabricGameTest {
     public void clientsSeeTheSameList(GameTestHelper helper) {
         FirTests.clientsSeeTheSameList(helper);
     }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+    public void oldTreesStay(GameTestHelper helper) {
+        FirTests.oldTreesStay(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+    public void everySizeStands(GameTestHelper helper) {
+        FirTests.everySizeStands(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+    public void needsItsRoom(GameTestHelper helper) {
+        FirTests.needsItsRoom(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+    public void growsAndIsCut(GameTestHelper helper) {
+        FirTests.growsAndIsCut(helper);
+    }
 }

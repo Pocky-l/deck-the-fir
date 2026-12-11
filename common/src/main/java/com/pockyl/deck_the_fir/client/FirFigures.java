@@ -22,6 +22,7 @@ import com.pockyl.deck_the_fir.client.actor.Actor;
 import com.pockyl.deck_the_fir.client.actor.Figure;
 import com.pockyl.deck_the_fir.client.actor.Stage;
 import com.pockyl.deck_the_fir.tree.FirModel;
+import com.pockyl.deck_the_fir.tree.FirSize;
 import com.pockyl.deck_the_fir.tree.FirTreeBlockEntity;
 import com.pockyl.diegesis.api.client.ModelWork;
 import com.pockyl.diegesis.api.client.puppet.ModelPuppet;
@@ -94,6 +95,9 @@ final class FirFigures {
         /** The last ornament any of them had in hand: what flies when one is thrown up. */
         private ItemStack ornament = ItemStack.EMPTY;
         private boolean looked;
+        /** Blocks the floor they stand on lies over the foot of the tree: under it for a tree on a table or a shelf. */
+        private double floor;
+        private boolean floored;
 
         Company(BlockPos pos, Level level) {
             this.pos = pos;
@@ -122,12 +126,34 @@ final class FirFigures {
             }
         }
 
+        /**
+         * Finds the floor, when the first of them comes: that round the foot of the tree, as it was planted; or, where nobody can
+         * stand there (it is on a table, a shelf, a fence), the one that player stands on.
+         */
+        private void findFloor(AbstractClientPlayer first) {
+            if (floored) {
+                return;
+            }
+            floored = true;
+            int room = 0;
+            for (int i = 0; i < 8; i++) {
+                float[] spot = Stage.round(i * 45.0F, 36.0F);
+                room += free(spot[0], spot[1]) ? 1 : 0;
+            }
+            double feet = first.getY() - pos.getY();
+            if (room < 2 && Math.abs(feet) <= 4.0) {
+                floor = feet;
+            }
+        }
+
         /** How far out the needles about a figure's body reach, and how tall the tree is. */
         private void measure(TreeMotion motion) {
-            float widest = 12.0F;
-            float tallest = 36.0F;
+            float widest = floor < 0.0 ? 14.0F : 12.0F;
+            float tallest = 8.0F;
+            float up = (float) -floor * 16.0F;
             for (FirModel.Hook hook : motion.pose.model().hooks()) {
                 Vector3f at = motion.pose.hook(hook, new Vector3f());
+                at.y += up;
                 tallest = Math.max(tallest, at.y);
                 if (at.y < SHOULDERS) {
                     widest = Math.max(widest, (float) Math.hypot(at.x, at.z));
@@ -135,6 +161,8 @@ final class FirFigures {
             }
             stage.skirt = widest;
             stage.height = tallest;
+            stage.raised = floor != 0.0;
+            stage.little = motion.pose.model().size() == FirSize.TINY;
         }
 
         /** Whose eyes they play to: the camera of the player who decorates here, else the picture the first of them has. */
@@ -154,12 +182,12 @@ final class FirFigures {
         }
 
         Vector3f toStage(Vec3 world) {
-            return new Vector3f((float) (world.x - pos.getX() - 0.5) * 16.0F, (float) (world.y - pos.getY()) * 16.0F,
+            return new Vector3f((float) (world.x - pos.getX() - 0.5) * 16.0F, (float) (world.y - pos.getY() - floor) * 16.0F,
                     (float) (world.z - pos.getZ() - 0.5) * 16.0F);
         }
 
         Vec3 toWorld(Vector3f at) {
-            return new Vec3(pos.getX() + 0.5 + at.x / 16.0, pos.getY() + at.y / 16.0, pos.getZ() + 0.5 + at.z / 16.0);
+            return new Vec3(pos.getX() + 0.5 + at.x / 16.0, pos.getY() + floor + at.y / 16.0, pos.getZ() + 0.5 + at.z / 16.0);
         }
 
         ItemStack item(String prop, ItemStack own) {
@@ -273,6 +301,7 @@ final class FirFigures {
             this.player = player;
             this.id = player.getUUID();
             this.local = player.isLocalPlayer();
+            company.findFloor(player);
             this.actor = company.stage.join(id.getLeastSignificantBits() ^ company.pos.asLong());
             this.turn = company.turn;
             Vector3f at = company.toStage(player.position());
