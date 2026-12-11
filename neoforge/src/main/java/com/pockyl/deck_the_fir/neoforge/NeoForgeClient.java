@@ -1,7 +1,7 @@
 package com.pockyl.deck_the_fir.neoforge;
 
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
 import com.pockyl.deck_the_fir.client.DeckTheFirClient;
 import com.pockyl.deck_the_fir.client.FirRenderer;

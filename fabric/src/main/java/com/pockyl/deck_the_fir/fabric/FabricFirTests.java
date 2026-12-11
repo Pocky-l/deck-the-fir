@@ -51,6 +51,10 @@ public final class FabricFirTests implements ModInitializer {
         tests.put("cursor_only_and_swap", FirTests::cursorOnlyAndSwap);
         tests.put("move_to_free_hook", FirTests::moveToFreeHook);
         tests.put("clients_see_the_same_list", FirTests::clientsSeeTheSameList);
+        tests.put("old_trees_stay", FirTests::oldTreesStay);
+        tests.put("every_size_stands", FirTests::everySizeStands);
+        tests.put("needs_its_room", FirTests::needsItsRoom);
+        tests.put("grows_and_is_cut", FirTests::growsAndIsCut);
         return tests;
     }
 }

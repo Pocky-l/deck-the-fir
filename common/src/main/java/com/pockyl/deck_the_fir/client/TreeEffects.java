@@ -45,8 +45,10 @@ final class TreeEffects {
 
     /** The whole tree shaken: needles all round it. */
     static void shaken(FirTreeBlockEntity tree) {
-        Vec3 middle = Vec3.atBottomCenterOf(tree.getBlockPos());
-        needles(tree.getLevel(), middle.x, middle.y + 1.4, middle.z, 8, 1.8);
+        Vec3 foot = Vec3.atBottomCenterOf(tree.getBlockPos());
+        double blocks = tree.size().blocks;
+        // Spread as wide as the crown is, half as high.
+        needles(tree.getLevel(), foot.x, foot.y + blocks * 0.47, foot.z, 2 + (int) (blocks * 2.0), blocks * 0.6);
     }
 
     /** A star set on the top: a burst of light flies out from it. */

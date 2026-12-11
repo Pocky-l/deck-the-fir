@@ -1,6 +1,47 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "deck_the_fir:item/fir_tree"
+    "type": "minecraft:range_dispatch",
+    "property": "deck_the_fir:size",
+    "entries": [
+      {
+        "threshold": 1,
+        "model": {
+          "type": "minecraft:model",
+          "model": "deck_the_fir:item/fir_tree_tiny"
+        }
+      },
+      {
+        "threshold": 2,
+        "model": {
+          "type": "minecraft:model",
+          "model": "deck_the_fir:item/fir_tree_small"
+        }
+      },
+      {
+        "threshold": 3,
+        "model": {
+          "type": "minecraft:model",
+          "model": "deck_the_fir:item/fir_tree"
+        }
+      },
+      {
+        "threshold": 4,
+        "model": {
+          "type": "minecraft:model",
+          "model": "deck_the_fir:item/fir_tree_tall"
+        }
+      },
+      {
+        "threshold": 5,
+        "model": {
+          "type": "minecraft:model",
+          "model": "deck_the_fir:item/fir_tree_grand"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "deck_the_fir:item/fir_tree"
+    }
   }
 }

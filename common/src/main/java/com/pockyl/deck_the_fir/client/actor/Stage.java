@@ -26,8 +26,10 @@ public final class Stage {
         boolean free(float x, float z);
     }
 
-    /** How far (pixels) from the trunk the figures wait. */
+    /** How far (pixels) from the trunk the figures wait; further from a tree whose branches reach that far. */
     private static final float REST = 36.0F;
+    /** The same at a tree one block tall: the camera sees less to its sides. */
+    private static final float REST_LITTLE = 26.0F;
     /** A scene for two comes once in this many seconds, if both have nothing to do at some moment of the first {@link #OPEN}. */
     private static final double TURN = 45.0;
     private static final double OPEN = 26.0;
@@ -45,6 +47,10 @@ public final class Stage {
     private final List<Actor> actors = new ArrayList<>();
     /** How far the branches about a figure's body reach, and how tall the tree is, pixels. */
     public float skirt = 18.0F;
+    /** The tree is only a block tall. */
+    public boolean little;
+    /** The tree stands on something, a table or a shelf: nobody can stand round its foot. */
+    public boolean raised;
     public float height = 45.0F;
     /** The camera, pixels round the trunk. */
     public final Vector3f eye = new Vector3f(0.0F, 18.0F, -62.0F);
@@ -224,7 +230,7 @@ public final class Stage {
         return (float) Math.toDegrees(Math.atan2(z, x));
     }
 
-    static float[] round(float degrees, float radius) {
+    public static float[] round(float degrees, float radius) {
         double rad = Math.toRadians(degrees);
         return new float[] {(float) Math.cos(rad) * radius, (float) Math.sin(rad) * radius};
     }
@@ -233,18 +239,25 @@ public final class Stage {
         return angle(eye.x, eye.z);
     }
 
+    private float rest() {
+        return Math.max(little ? REST_LITTLE : REST, skirt + 14.0F);
+    }
+
     /**
      * Where {@code actor} waits: beside the tree as the camera sees it, a little behind it, so that a look at the tree shows its
      * face. The nearest such place that no one else has.
      */
     float[] restSpot(Actor actor) {
         float[] best = null;
-        for (float side : new float[] {1.0F, -1.0F}) {
-            for (float more : new float[] {0.0F, 15.0F, -15.0F, 30.0F, -30.0F}) {
-                float[] spot = round(eyeAngle() + side * (REST_AT + more), REST);
-                if (world.free(spot[0], spot[1]) && !taken(actor, spot, 17.0F)
-                        && (best == null || cost(actor, spot, more) < cost(actor, best, 0.0F))) {
-                    best = spot;
+        // Past the edge of the table, if it stands on one.
+        for (float out = 0.0F; best == null && out <= (raised ? 24.0F : 0.0F); out += 6.0F) {
+            for (float side : new float[] {1.0F, -1.0F}) {
+                for (float more : new float[] {0.0F, 15.0F, -15.0F, 30.0F, -30.0F}) {
+                    float[] spot = round(eyeAngle() + side * (REST_AT + more), rest() + out);
+                    if (world.free(spot[0], spot[1]) && !taken(actor, spot, 17.0F)
+                            && (best == null || cost(actor, spot, more) < cost(actor, best, 0.0F))) {
+                        best = spot;
+                    }
                 }
             }
         }
@@ -327,7 +340,7 @@ public final class Stage {
         float off = Actor.wrap(angle(actor.x, actor.z) - eyeAngle());
         float side = off < 0.0F ? -1.0F : 1.0F;
         float to = Math.abs(off) > 106.0F ? 86.0F + actor.random.nextFloat() * 10.0F : 118.0F + actor.random.nextFloat() * 18.0F;
-        float[] spot = round(eyeAngle() + side * to, Math.max(REST, skirt + 12.0F));
+        float[] spot = round(eyeAngle() + side * to, Math.max(little ? REST_LITTLE : REST, skirt + 12.0F));
         return world.free(spot[0], spot[1]) && !taken(actor, spot, 14.0F) ? spot : new float[] {actor.x, actor.z};
     }
 
@@ -516,23 +529,41 @@ public final class Stage {
 
     /**
      * Where {@code actor} stands to hang something at {@code hook}: an arm's length from it, out of the needles, past it on the
-     * side away from the camera, so that it never stands before what it hangs.
+     * side away from the camera, so that it never stands before what it hangs. A little further off for what it throws up.
      */
     float[] standFor(Actor actor, Vector3f hook) {
         float far = (float) Math.hypot(hook.x, hook.z);
-        float radius = Math.min(31.0F, Math.max(far + 8.5F, skirt + 3.5F));
+        boolean thrown = hook.y > Hanging.HIGH;
+        float radius = thrown ? skirt + 11.0F : Math.min(Math.max(31.0F, skirt + 6.0F), Math.max(far + 8.5F, skirt + 3.5F));
         float at = far < 2.0F ? angle(actor.x, actor.z) : angle(hook.x, hook.z);
         float off = Actor.wrap(at - eyeAngle());
         float side = Math.signum(Math.abs(off) < 10.0F ? Actor.wrap(angle(actor.x, actor.z) - eyeAngle()) : off);
         side = side == 0.0F ? 1.0F : side;
-        if (far < 2.0F) {
-            // The very top: from beside the tree, where it is seen best.
-            return round(eyeAngle() + side * Figure.clamp(Math.abs(off), 48.0F, 105.0F), radius);
+        boolean top = far < 2.0F || thrown;
+        if (top) {
+            // The very top, or near it: from beside the tree, where it is seen best.
+            at = eyeAngle() + side * Figure.clamp(Math.abs(off), 48.0F, 105.0F);
         }
-        float[] spot = beside(hook, at, side, Math.abs(off) < 80.0F ? 34.0F : 12.0F, radius, far);
-        if (!fits(actor, spot)) {
+        float[] spot = top ? round(at, radius) : beside(hook, at, side, Math.abs(off) < 80.0F ? 34.0F : 12.0F, radius, far);
+        // At a tree on a table the figure is as large as the picture: never before it.
+        if (!fits(actor, spot) || raised && before(spot)) {
             // A wall there, or another at work: from its other side, or straight on.
-            float[][] others = {beside(hook, at, -side, 34.0F, radius, far), round(at, radius), round(at + side * 46.0F, radius), round(at - side * 46.0F, radius)};
+            float[][] others = {top ? round(2.0F * eyeAngle() - at, radius) : beside(hook, at, -side, 34.0F, radius, far), round(at, radius),
+                    round(at + side * 46.0F, radius), round(at - side * 46.0F, radius)};
+            for (float[] to : others) {
+                if (fits(actor, to) && !((top || raised) && before(to))) {
+                    return to;
+                }
+            }
+            // Nor there, as round a tree on a table: as near as it can get.
+            for (float out = 4.0F; out <= 24.0F; out += 4.0F) {
+                for (float aside : new float[] {0.0F, 30.0F, -30.0F, 60.0F, -60.0F}) {
+                    float[] to = round(at + side * aside, radius + out);
+                    if (fits(actor, to) && !((top || raised) && before(to))) {
+                        return to;
+                    }
+                }
+            }
             for (float[] to : others) {
                 if (fits(actor, to)) {
                     return to;
@@ -540,6 +571,11 @@ public final class Stage {
             }
         }
         return spot;
+    }
+
+    /** Whether one at {@code spot} stands between the tree and whoever looks. */
+    private boolean before(float[] spot) {
+        return Math.abs(Actor.wrap(angle(spot[0], spot[1]) - eyeAngle())) < 40.0F;
     }
 
     /** Whether {@code actor} can work or stand at {@code spot}: open, and nobody at work there. */

@@ -364,7 +364,7 @@ final class Duets {
         Script[] both = {new Script("stroll"), new Script("stroll")};
         for (int i = 0; i < 2; i++) {
             Script s = both[i];
-            float radius = (i == 0) == inner ? 32.5F : 45.5F;
+            float radius = ((i == 0) == inner ? 32.5F : 45.5F) + Math.max(0.0F, stage.skirt - 22.0F);
             s.into(Posture.STAND).go(x -> Stage.round(from, radius), Gait.WALK, (x, p, t) -> x.look(d.other(x).figure.face)).then(d.meet(1));
             s.play(1.3F, (x, p, t) -> {
                 face(d, x);

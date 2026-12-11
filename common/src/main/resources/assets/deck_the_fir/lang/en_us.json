@@ -1,6 +1,11 @@
 {
   "itemGroup.pockymods.pocky_mods": "Pocky Mods",
   "block.deck_the_fir.fir_tree": "Fir Tree",
+  "block.deck_the_fir.fir_tree.tiny": "Tiny Fir Tree",
+  "block.deck_the_fir.fir_tree.small": "Small Fir Tree",
+  "block.deck_the_fir.fir_tree.tall": "Tall Fir Tree",
+  "block.deck_the_fir.fir_tree.grand": "Grand Fir Tree",
+  "item.deck_the_fir.fir_tree.ornaments": "Ornaments: %s",
   "subtitles.deck_the_fir.tree_place": "Fir tree set up",
   "subtitles.deck_the_fir.tree_break": "Fir tree taken down",
   "subtitles.deck_the_fir.rustle": "Needles rustle",

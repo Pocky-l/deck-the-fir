@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "deck_the_fir:grows_and_is_cut",
+  "environment": "minecraft:default",
+  "structure": "fabric-gametest-api-v1:empty",
+  "max_ticks": 100
+}

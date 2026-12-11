@@ -1,6 +1,11 @@
 {
   "itemGroup.pockymods.pocky_mods": "Pocky Mods",
   "block.deck_the_fir.fir_tree": "Ёлка",
+  "block.deck_the_fir.fir_tree.tiny": "Крошечная ёлка",
+  "block.deck_the_fir.fir_tree.small": "Маленькая ёлка",
+  "block.deck_the_fir.fir_tree.tall": "Высокая ёлка",
+  "block.deck_the_fir.fir_tree.grand": "Огромная ёлка",
+  "item.deck_the_fir.fir_tree.ornaments": "Украшений: %s",
   "subtitles.deck_the_fir.tree_place": "Ёлка поставлена",
   "subtitles.deck_the_fir.tree_break": "Ёлка убрана",
   "subtitles.deck_the_fir.rustle": "Шуршит хвоя",
