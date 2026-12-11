@@ -1,7 +1,7 @@
 package com.pockyl.deck_the_fir.registry;
 
-import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -32,11 +32,11 @@ public final class PockyModsTab {
      */
     public static void register(Supplier<ItemStack> icon, Consumer<CreativeModeTab.Output> items) {
         if (!BuiltInRegistries.CREATIVE_MODE_TAB.containsKey(ID)) {
-            Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, ID, FabricItemGroup.builder()
+            Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, ID, FabricCreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.pockymods.pocky_mods"))
                     .icon(icon)
                     .build());
         }
-        ItemGroupEvents.modifyEntriesEvent(KEY).register(items::accept);
+        CreativeModeTabEvents.modifyOutputEvent(KEY).register(items::accept);
     }
 }

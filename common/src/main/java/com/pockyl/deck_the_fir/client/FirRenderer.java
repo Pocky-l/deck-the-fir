@@ -6,7 +6,7 @@ import com.mojang.math.Axis;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -15,7 +15,7 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.state.CameraRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -160,10 +160,10 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         motion.update(tree, near);
         Level level = tree.getLevel();
         parts[0] = light;
-        parts[1] = LevelRenderer.getLightColor(level, pos.above());
-        parts[2] = LevelRenderer.getLightColor(level, pos.above(2));
+        parts[1] = LevelRenderer.getLightCoords(level, pos.above());
+        parts[2] = LevelRenderer.getLightCoords(level, pos.above(2));
         // Glows are for the dark: by day they only tint, at night they shine.
-        float dark = 1.0F - (1.0F - level.getSkyDarken() / 11.0F) * (LightTexture.sky(light) / 15.0F);
+        float dark = 1.0F - (1.0F - level.getSkyDarken() / 11.0F) * (LightCoordsUtil.sky(light) / 15.0F);
         float glows = 0.25F + 0.75F * Math.max(0.0F, Math.min(1.0F, dark));
         Direction facing = tree.getBlockState().getValue(FirTreeBlock.FACING);
         poses.pushPose();
@@ -172,13 +172,13 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         poses.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
         // The needles are most of what is drawn, so they go straight to the game; the rest is kept in the buffers till the end.
         int[] lit = parts.clone();
-        collector.submitCustomGeometry(poses, RenderTypes.entityCutout(TEXTURE), (pose, consumer) -> {
+        collector.submitCustomGeometry(poses, RenderTypes.entityCutoutCull(TEXTURE), (pose, consumer) -> {
             System.arraycopy(lit, 0, parts, 0, parts.length);
             drawTree(motion, pose, consumer, detail);
         });
         Map<String, ItemStack> hung = tree.ornaments().all();
         FirModel model = motion.pose.model();
-        VertexConsumer threads = buffers.getBuffer(RenderTypes.entityCutout(THREAD_TEXTURE));
+        VertexConsumer threads = buffers.getBuffer(RenderTypes.entityCutoutCull(THREAD_TEXTURE));
         for (Map.Entry<String, ItemStack> entry : hung.entrySet()) {
             FirModel.Hook at = model.hook(entry.getKey());
             if (at != null && shows(motion, at.id()) && !topper(at.id(), entry.getValue())) {
@@ -194,7 +194,7 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
             if (at != null && shows(motion, at.id())) {
                 motion.pose.hook(at, hook);
                 boolean pointed = at.id().equals(motion.hovered);
-                drawOrnament(level, at.id(), entry.getValue(), poses, collector, pointed ? LightTexture.FULL_BRIGHT : lightAt(hook.y), pointed ? 1.15F : 1.0F, 0.0F,
+                drawOrnament(level, at.id(), entry.getValue(), poses, collector, pointed ? LightCoordsUtil.FULL_BRIGHT : lightAt(hook.y), pointed ? 1.15F : 1.0F, 0.0F,
                         motion.branch(at.id()));
             }
         }
@@ -207,7 +207,7 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         }
         if (motion.dragged != null) {
             hook.set(motion.dragAt);
-            drawOrnament(level, motion.dragged, tree.ornaments().get(motion.dragged), poses, collector, LightTexture.FULL_BRIGHT, 1.1F, 0.0F, null);
+            drawOrnament(level, motion.dragged, tree.ornaments().get(motion.dragged), poses, collector, LightCoordsUtil.FULL_BRIGHT, 1.1F, 0.0F, null);
         }
         for (Map.Entry<String, TreeMotion.Flight> entry : motion.flights.entrySet()) {
             TreeMotion.Flight flight = entry.getValue();
@@ -232,7 +232,7 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
                 drawGlint(poses, buffers, facing, motion.time);
                 if (!motion.preview.isEmpty()) {
                     SubmitNodeCollector ghost = DiegesisClient.tinted(buffers, 0x80FFFFFF).submits();
-                    drawOrnament(level, at.id(), motion.preview, poses, ghost, LightTexture.FULL_BRIGHT, 1.0F, 0.0F, null);
+                    drawOrnament(level, at.id(), motion.preview, poses, ghost, LightCoordsUtil.FULL_BRIGHT, 1.0F, 0.0F, null);
                 }
             }
         }
@@ -497,7 +497,7 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         poses.mulPose(Axis.YP.rotationDegrees(turn));
         poses.mulPose(Axis.ZP.rotationDegrees(tilt));
         poses.scale(scale, scale, scale);
-        int glow = OrnamentKind.glows(stack) ? LightTexture.FULL_BRIGHT : light;
+        int glow = OrnamentKind.glows(stack) ? LightCoordsUtil.FULL_BRIGHT : light;
         item.submit(poses, collector, glow, OverlayTexture.NO_OVERLAY, 0);
         poses.popPose();
     }

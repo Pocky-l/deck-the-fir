@@ -192,7 +192,7 @@ final class FirFigures {
         }
 
         private void scatter(ItemStack of, Vec3 place, int count) {
-            ItemParticleOption bits = new ItemParticleOption(ParticleTypes.ITEM, of);
+            ItemParticleOption bits = new ItemParticleOption(ParticleTypes.ITEM, of.getItem());
             for (int i = 0; i < count; i++) {
                 particle(bits, place, spread(0.08), 0.06 + spread(0.05), spread(0.08), 0.6F);
             }

@@ -3,7 +3,7 @@ package com.pockyl.deck_the_fir.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
@@ -503,9 +503,9 @@ final class DecorDraw {
                 Decor.Piece piece = built.piece;
                 float grown = built.grown(time);
                 // The one the panel's cursor is over shines out, so the player sees which it is.
-                int light = piece.id() == highlight ? LightTexture.FULL_BRIGHT : lights[0];
+                int light = piece.id() == highlight ? LightCoordsUtil.FULL_BRIGHT : lights[0];
                 // Asked again for every decoration: the lights' glow is another buffer, which may end this one's batch.
-                VertexConsumer consumer = buffers.getBuffer(RenderTypes.entityCutoutNoCull(TEXTURE));
+                VertexConsumer consumer = buffers.getBuffer(RenderTypes.entityCutout(TEXTURE));
                 switch (kind) {
                     case SNOW -> drawSnow(motion, built.snow, grown);
                     case RAIN -> {
@@ -670,7 +670,7 @@ final class DecorDraw {
 
     private static void vertex(VertexConsumer consumer, Matrix4f pose, float x, float y, float z, int rgb, float bright, float u, float v,
             int light) {
-        if (light != LightTexture.FULL_BRIGHT) {
+        if (light != LightCoordsUtil.FULL_BRIGHT) {
             // Each of the tree's blocks has its own light: under a roof edge the top is darker than the foot.
             light = parts[Math.max(0, Math.min(2, (int) (y / 16.0F)))];
         }
@@ -812,7 +812,7 @@ final class DecorDraw {
             // It glints as it turns: its brightness wanders, and now and then a strand catches the light and flashes.
             float shimmer = 0.95F + 0.15F * (float) Math.sin(time * 4.0F + strand.phase() * 3.0F);
             boolean flash = Math.sin(time * 2.3F + strand.phase() * 7.0F) > 0.96;
-            int lit = flash ? LightTexture.FULL_BRIGHT : light;
+            int lit = flash ? LightCoordsUtil.FULL_BRIGHT : light;
             float bright = flash ? 1.25F : shimmer;
             float vt = 8.0F / TEX;
             float vm = (8.0F + Math.min(8.0F, length * 0.65F)) / TEX;
@@ -903,12 +903,12 @@ final class DecorDraw {
             float middle = y;
             if (layer.shape() == Decor.CONE) {
                 // A cone bulb narrows to its tip: a wide upper part and a narrow one under it.
-                box(consumer, pose, x, y + tall * 0.4F, z, size, tall * 0.6F, size, 8, 8, 12, 12, rgb, glass, LightTexture.FULL_BRIGHT, false);
+                box(consumer, pose, x, y + tall * 0.4F, z, size, tall * 0.6F, size, 8, 8, 12, 12, rgb, glass, LightCoordsUtil.FULL_BRIGHT, false);
                 box(consumer, pose, x, y - tall * 0.6F, z, size * 0.58F, tall * 0.4F, size * 0.58F, 8, 9, 12, 12, rgb, glass,
-                        LightTexture.FULL_BRIGHT, false);
+                        LightCoordsUtil.FULL_BRIGHT, false);
                 middle = y + tall * 0.25F;
             } else {
-                box(consumer, pose, x, y, z, size, tall, size, 8, 8, 12, 12, rgb, glass, LightTexture.FULL_BRIGHT, false);
+                box(consumer, pose, x, y, z, size, tall, size, 8, 8, 12, 12, rgb, glass, LightCoordsUtil.FULL_BRIGHT, false);
             }
             if (layer.shape() != Decor.TINY) {
                 // The dark socket the bulb sits in, on the wire: what makes a string of lights read as one from close by.
@@ -920,7 +920,7 @@ final class DecorDraw {
                 float core = size * 0.38F;
                 float in = size * 0.75F;
                 box(consumer, pose, x - toward.x * in, middle - toward.y * in, z - toward.z * in, core, core, core, 9, 9, 11, 11, 0xFFFFFF, on,
-                        LightTexture.FULL_BRIGHT, false);
+                        LightCoordsUtil.FULL_BRIGHT, false);
             }
         }
         VertexConsumer glow = buffers.getBuffer(FirRenderTypes.GLOW_BOTH);

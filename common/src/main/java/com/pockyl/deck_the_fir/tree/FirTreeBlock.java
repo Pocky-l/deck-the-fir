@@ -147,7 +147,7 @@ public final class FirTreeBlock extends HorizontalDirectionalBlock implements En
     }
 
     @Override
-    public int getLightBlock(BlockState state) {
+    public int getLightDampening(BlockState state) {
         return 0;
     }
 

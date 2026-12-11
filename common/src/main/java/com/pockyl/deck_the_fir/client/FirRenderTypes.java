@@ -1,7 +1,10 @@
 package com.pockyl.deck_the_fir.client;
 
 import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -34,10 +37,10 @@ final class FirRenderTypes {
                 .withUniform("Fog", UniformType.UNIFORM_BUFFER)
                 .withVertexShader("core/rendertype_lightning")
                 .withFragmentShader("core/rendertype_lightning")
-                .withBlend(BlendFunction.LIGHTNING)
+                .withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING))
                 .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
                 .withCull(culled)
-                .withDepthWrite(false)
+                .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false))
                 .build();
         asLightning(pipeline);
         return RenderTypeAccessor.deck_the_fir$create("deck_the_fir_" + name, RenderSetup.builder(pipeline).sortOnUpload().createRenderSetup());

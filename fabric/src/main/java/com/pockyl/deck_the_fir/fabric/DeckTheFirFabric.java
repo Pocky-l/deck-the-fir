@@ -33,6 +33,6 @@ public final class DeckTheFirFabric implements ModInitializer {
                 DeckTheFirFabric::entityType);
         ModContent.sounds((name, value) -> Registry.register(BuiltInRegistries.SOUND_EVENT, DeckTheFir.id(name), value));
         DeckTheFir.init(FabricLoader.getInstance().getConfigDir());
-        PockyModsTab.register(() -> new ItemStack(Items.SPRUCE_SAPLING), DeckTheFir::fillTab);
+        PockyModsTab.register(() -> new ItemStack(Items.SPRUCE_SAPLING), output -> DeckTheFir.fillTab(output::accept));
     }
 }

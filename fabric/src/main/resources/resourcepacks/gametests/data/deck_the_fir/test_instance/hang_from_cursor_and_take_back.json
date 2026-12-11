@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "function": "deck_the_fir:hang_from_cursor_and_take_back",
-  "environment": "minecraft:default",
-  "structure": "fabric-gametest-api-v1:empty",
-  "max_ticks": 100
-}

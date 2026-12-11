@@ -28,7 +28,7 @@ public final class DeckTheFirNeoForge {
     public DeckTheFirNeoForge(IEventBus modBus, Dist dist) {
         modBus.addListener(DeckTheFirNeoForge::register);
         DeckTheFir.init(FMLPaths.CONFIGDIR.get());
-        PockyModsTab.register(modBus, () -> new ItemStack(Items.SPRUCE_SAPLING), DeckTheFir::fillTab);
+        PockyModsTab.register(modBus, () -> new ItemStack(Items.SPRUCE_SAPLING), output -> DeckTheFir.fillTab(output::accept));
         ModGameTests.register(modBus);
         if (dist == Dist.CLIENT) {
             NeoForgeClient.init(modBus);

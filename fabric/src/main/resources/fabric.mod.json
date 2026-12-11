@@ -14,15 +14,16 @@
   "icon": "logo.png",
   "environment": "*",
   "entrypoints": {
-    "main": ["com.pockyl.deck_the_fir.fabric.DeckTheFirFabric", "com.pockyl.deck_the_fir.fabric.FabricFirTests"],
-    "client": ["com.pockyl.deck_the_fir.fabric.DeckTheFirFabricClient"]
+    "main": ["com.pockyl.deck_the_fir.fabric.DeckTheFirFabric"],
+    "client": ["com.pockyl.deck_the_fir.fabric.DeckTheFirFabricClient"],
+    "fabric-gametest": ["com.pockyl.deck_the_fir.fabric.FabricFirTests"]
   },
   "mixins": ["deck_the_fir.mixins.json"],
   "depends": {
     "fabricloader": ">=${fabric_loader_version}",
     "fabric-api": ">=${fabric_api_version}",
     "minecraft": "${minecraft_version}",
-    "java": ">=21",
+    "java": ">=25",
     "diegesis": ">=${diegesis_version}"
   }
 }
