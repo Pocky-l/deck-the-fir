@@ -25,4 +25,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The tree sways in the wind, parts its branches for passers-by and drops needles when it is hit.
 - Bells and amethyst on the tree ring as it moves, and a fully decorated tree sparkles.
 - A broken tree keeps its size, ornaments and decorations.
-- Needs [Diegesis](https://www.curseforge.com/minecraft/mc-mods/diegesis) on the client and the server.
+- Needs [Diegesis](https://www.curseforge.com/minecraft/mc-mods/diegesis) 1.0.0-beta.24 or newer on the client and the server.
