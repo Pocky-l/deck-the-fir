@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "function": "deck_the_fir:clients_see_the_same_list",
-  "environment": "minecraft:default",
-  "structure": "fabric-gametest-api-v1:empty",
-  "max_ticks": 100
-}

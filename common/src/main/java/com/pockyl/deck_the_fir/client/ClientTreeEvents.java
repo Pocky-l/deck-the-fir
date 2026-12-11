@@ -100,7 +100,7 @@ final class ClientTreeEvents implements TreeEvents {
 
     /** Where a thing the local player hangs comes from: just below the camera, a little way towards the hook. */
     static Vector3f nearCamera(FirTreeBlockEntity tree, TreeMotion motion, FirModel.Hook hook) {
-        Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
         Vector3f eye = TreeMotion.toModel(camera.position(), tree.getBlockPos(), TreeMotion.facing(tree), new Vector3f());
         Vector3f end = motion.pose.hook(hook, new Vector3f());
         return eye.add(0.0F, -7.0F, 0.0F).lerp(end, 0.25F);

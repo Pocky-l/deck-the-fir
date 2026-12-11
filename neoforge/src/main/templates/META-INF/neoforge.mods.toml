@@ -9,7 +9,8 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
 displayURL="${mod_url}"
-logoFile="logo.png"
+# Square icon for the mod list (NeoForge 26.2+).
+iconFile="logo.png"
 description='''${mod_description}'''
 
 [[dependencies.${mod_id}]]

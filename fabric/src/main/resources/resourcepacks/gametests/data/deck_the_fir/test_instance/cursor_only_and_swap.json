@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "function": "deck_the_fir:cursor_only_and_swap",
-  "environment": "minecraft:default",
-  "structure": "fabric-gametest-api-v1:empty",
-  "max_ticks": 100
-}

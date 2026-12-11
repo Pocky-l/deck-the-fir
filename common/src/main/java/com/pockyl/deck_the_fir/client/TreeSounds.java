@@ -50,7 +50,7 @@ final class TreeSounds {
     static void brushed(FirTreeBlockEntity tree, double x, double y, double z, float strength) {
         Level level = tree.getLevel();
         if (level != null && Minecraft.getInstance().player != null) {
-            level.playLocalSound(x, y, z, ModSounds.RUSTLE, SoundSource.BLOCKS, 0.25F + 0.4F * strength, 0.9F + level.random.nextFloat() * 0.2F, false);
+            level.playLocalSound(x, y, z, ModSounds.RUSTLE, SoundSource.BLOCKS, 0.25F + 0.4F * strength, 0.9F + level.getRandom().nextFloat() * 0.2F, false);
         }
     }
 

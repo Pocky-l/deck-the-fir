@@ -7,11 +7,6 @@ plugins {
 neoForge {
     version = project.neo_version
 
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
-    }
-
     runs {
         client {
             client()
@@ -52,7 +47,7 @@ configurations {
 }
 
 dependencies {
-    // NeoForge mods are published in Mojang names: they run in the development environment as they are, mixins included.
+    // Minecraft 26.x is unobfuscated: they run in the development environment as they are, mixins included.
     implementation "com.pockyl.diegesis:neoforge:${diegesis_version}"
 }
 

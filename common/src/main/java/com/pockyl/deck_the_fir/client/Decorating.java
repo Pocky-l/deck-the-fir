@@ -221,7 +221,7 @@ final class Decorating implements StationBehavior {
         Vec3 z = view.toWorld(0.0F, 0.0F, 1.0F).subtract(origin);
         toScene.set((float) x.x, (float) x.y, (float) x.z, (float) y.x, (float) y.y, (float) y.z, (float) z.x, (float) z.y, (float) z.z)
                 .invert();
-        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().position().subtract(origin);
+        Vec3 camera = Minecraft.getInstance().gameRenderer.mainCamera().position().subtract(origin);
         toScene.transform(eye.set((float) camera.x, (float) camera.y, (float) camera.z));
     }
 

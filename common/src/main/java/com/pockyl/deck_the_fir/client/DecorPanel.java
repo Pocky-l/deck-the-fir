@@ -2,7 +2,7 @@ package com.pockyl.deck_the_fir.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -295,7 +295,7 @@ final class DecorPanel implements ScreenOverlay {
     // --- Drawing ----------------------------------------------------------------------------------------------------------
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         long now = System.nanoTime();
         float dt = last == 0L ? 0.0F : Math.min(0.1F, (now - last) / 1.0E9F);
         last = now;
@@ -343,7 +343,7 @@ final class DecorPanel implements ScreenOverlay {
     }
 
     /** The red ribbon across the top, the ready dresses on it as baubles, and the bare tree. */
-    private void drawPresets(GuiGraphics graphics, FirTreeBlockEntity at, int x, int y, int w, int mouseX, int mouseY) {
+    private void drawPresets(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, int x, int y, int w, int mouseX, int mouseY) {
         graphics.fill(x, y, x + w, y + HEADER, RIBBON);
         graphics.fill(x, y + 1, x + w, y + 2, GOLD_DIM);
         graphics.fill(x, y + HEADER - 2, x + w, y + HEADER - 1, GOLD_DIM);
@@ -377,7 +377,7 @@ final class DecorPanel implements ScreenOverlay {
     }
 
     /** One button per kind that adds a new one of it, and the step back at the end of the row. */
-    private void drawAdders(GuiGraphics graphics, FirTreeBlockEntity at, int x, int y, int w, int mouseX, int mouseY, float time) {
+    private void drawAdders(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, int x, int y, int w, int mouseX, int mouseY, float time) {
         Decor decor = at.decor();
         int bw = 18;
         int pitch = 20;
@@ -420,7 +420,7 @@ final class DecorPanel implements ScreenOverlay {
     }
 
     /** What the tree wears, one row each in the order added; the opened one shows its settings under its row. */
-    private void drawList(GuiGraphics graphics, FirTreeBlockEntity at, int x, int w, int mouseX, int mouseY, float time) {
+    private void drawList(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, int x, int w, int mouseX, int mouseY, float time) {
         List<Decor.Piece> pieces = at.decor().pieces();
         if (pieces.stream().noneMatch(p -> p.id() == expanded) && bandPiece == 0) {
             expanded = 0;
@@ -481,7 +481,7 @@ final class DecorPanel implements ScreenOverlay {
     }
 
     /** One decoration's row, and its settings under it when it is open; returns where the next row starts. */
-    private int drawRow(GuiGraphics graphics, FirTreeBlockEntity at, Decor.Piece piece, int x, int y, int w, int mouseX, int mouseY,
+    private int drawRow(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, Decor.Piece piece, int x, int y, int w, int mouseX, int mouseY,
             float time, int tiers) {
         Decor.Kind kind = piece.kind();
         boolean wide = piece.id() == expanded;
@@ -577,7 +577,7 @@ final class DecorPanel implements ScreenOverlay {
     }
 
     /** The palette: chosen colours ringed in gold; a click adds a colour (the fourth is the most) or takes it out. */
-    private void drawColours(GuiGraphics graphics, FirTreeBlockEntity at, Decor.Piece piece, int x, int y, int mouseX, int mouseY) {
+    private void drawColours(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, Decor.Piece piece, int x, int y, int mouseX, int mouseY) {
         int columns = 8;
         for (int i = 0; i < Decor.PALETTE.length; i++) {
             int colour = i;
@@ -673,7 +673,7 @@ final class DecorPanel implements ScreenOverlay {
      * them. A press moves the nearer end of the band to the tier under the cursor, and a drag goes on moving it; the star on
      * top takes the whole tree again.
      */
-    private void drawBand(GuiGraphics graphics, FirTreeBlockEntity at, Decor.Piece piece, int x, int y0, int y1, int mouseX, int mouseY,
+    private void drawBand(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, Decor.Piece piece, int x, int y0, int y1, int mouseX, int mouseY,
             int tiers) {
         int cx = x + BAND_W / 2 + 2;
         int low = Math.min(lowTier(piece, tiers), highTier(piece, tiers));
@@ -779,7 +779,7 @@ final class DecorPanel implements ScreenOverlay {
     // --- Buttons and names ------------------------------------------------------------------------------------------------
 
     /** A button in the opened decoration: gold-edged when chosen, lit under the cursor. */
-    private void chip(GuiGraphics graphics, int x, int y, int w, int h, boolean chosen, int mouseX, int mouseY, Runnable icon,
+    private void chip(GuiGraphicsExtractor graphics, int x, int y, int w, int h, boolean chosen, int mouseX, int mouseY, Runnable icon,
             Runnable action, Component name) {
         boolean over = over(mouseX, mouseY, x, y, x + w, y + h) && mouseY >= listTop && mouseY < listBottom;
         if (chosen) {
@@ -791,7 +791,7 @@ final class DecorPanel implements ScreenOverlay {
     }
 
     /** The ribbon that opens and shuts the panel, on its left edge, or at the screen's edge while it is shut. */
-    private void drawHandle(GuiGraphics graphics, int left, int height, int mouseX, int mouseY, FirTreeBlockEntity at) {
+    private void drawHandle(GuiGraphicsExtractor graphics, int left, int height, int mouseX, int mouseY, FirTreeBlockEntity at) {
         int y0 = height / 2 - HANDLE_H / 2;
         boolean over = mouseX >= left - HANDLE_W - 2 && mouseX < left && mouseY >= y0 && mouseY < y0 + HANDLE_H;
         int x1 = left;
@@ -811,7 +811,7 @@ final class DecorPanel implements ScreenOverlay {
                 Component.translatable(open ? "deck_the_fir.decor.close" : "deck_the_fir.decor.open")));
     }
 
-    private void drawName(GuiGraphics graphics, Component name, int right, int mouseY) {
+    private void drawName(GuiGraphicsExtractor graphics, Component name, int right, int mouseY) {
         Font font = Minecraft.getInstance().font;
         int w = font.width(name) + 8;
         int x = Math.max(2, right - w - 4);
@@ -820,7 +820,7 @@ final class DecorPanel implements ScreenOverlay {
         graphics.fill(x, y, x + w, y + 13, 0xF0101A14);
         graphics.fill(x, y, x + w, y + 1, GOLD_DIM);
         graphics.fill(x, y + 12, x + w, y + 13, GOLD_DIM);
-        graphics.drawString(font, name, x + 4, y + 3, 0xFFF4EAD0, false);
+        graphics.text(font, name, x + 4, y + 3, 0xFFF4EAD0, false);
     }
 
     // --- Pictures ---------------------------------------------------------------------------------------------------------
@@ -844,7 +844,7 @@ final class DecorPanel implements ScreenOverlay {
         return dim(0xFF000000 | Decor.PALETTE[colours[Math.floorMod(i, colours.length)]], share);
     }
 
-    private static void ball(GuiGraphics graphics, int cx, int cy, int r, int argb) {
+    private static void ball(GuiGraphicsExtractor graphics, int cx, int cy, int r, int argb) {
         for (int dy = -r; dy <= r; dy++) {
             int half = (int) Math.round(Math.sqrt(r * r - dy * dy + 0.5));
             graphics.fill(cx - half, cy + dy, cx + half, cy + dy + 1, argb);
@@ -852,7 +852,7 @@ final class DecorPanel implements ScreenOverlay {
         graphics.fill(cx - r / 2 - 1, cy - r / 2 - 1, cx - r / 2 + 1, cy - r / 2, 0x90FFFFFF);
     }
 
-    private static void bulb(GuiGraphics graphics, int cx, int cy, int shape, int argb) {
+    private static void bulb(GuiGraphicsExtractor graphics, int cx, int cy, int shape, int argb) {
         switch (shape) {
             case Decor.CONE -> {
                 graphics.fill(cx - 2, cy - 3, cx + 2, cy, argb);
@@ -872,7 +872,7 @@ final class DecorPanel implements ScreenOverlay {
     }
 
     /** A little fir, the canvas of the style pictures; rows outside {@code r0..r1} drawn darker. */
-    private static void fir(GuiGraphics graphics, int x, int y, int w, int h, float share, int r0, int r1) {
+    private static void fir(GuiGraphicsExtractor graphics, int x, int y, int w, int h, float share, int r0, int r1) {
         int cx = x + w / 2;
         for (int r = 0; r < h; r++) {
             int half = Math.max(1, (r + 1) * w / (2 * h));
@@ -882,7 +882,7 @@ final class DecorPanel implements ScreenOverlay {
     }
 
     /** The kind in a small button: its own thing in its own colours. */
-    private static void kindIcon(GuiGraphics graphics, Decor.Kind kind, Decor.Piece piece, int x, int y, float time, float share) {
+    private static void kindIcon(GuiGraphicsExtractor graphics, Decor.Kind kind, Decor.Piece piece, int x, int y, float time, float share) {
         switch (kind) {
             case LIGHTS -> {
                 for (int i = 0; i < 13; i++) {
@@ -928,7 +928,7 @@ final class DecorPanel implements ScreenOverlay {
     }
 
     /** The kind's picture in its own colours, as on the tree. */
-    private static void kindPicture(GuiGraphics graphics, Decor.Kind kind, Decor.Piece layer, int x, int y, int w, int h, float time,
+    private static void kindPicture(GuiGraphicsExtractor graphics, Decor.Kind kind, Decor.Piece layer, int x, int y, int w, int h, float time,
             float share) {
         switch (kind) {
             case LIGHTS -> {
@@ -982,7 +982,7 @@ final class DecorPanel implements ScreenOverlay {
     }
 
     /** How a kind is laid, on a little fir 16 x 12; only the rows of the band {@code from..to} carry it. */
-    private static void styleIcon(GuiGraphics graphics, Decor.Kind kind, int style, int x, int y, Decor.Piece layer, float time, int from,
+    private static void styleIcon(GuiGraphicsExtractor graphics, Decor.Kind kind, int style, int x, int y, Decor.Piece layer, float time, int from,
             int to) {
         int r0 = 11 - Math.round(to * 11.0F / Decor.WHOLE);
         int r1 = 11 - Math.round(from * 11.0F / Decor.WHOLE);
@@ -1056,7 +1056,7 @@ final class DecorPanel implements ScreenOverlay {
     }
 
     /** Four bulbs playing the mode, live. */
-    private static void modeIcon(GuiGraphics graphics, int x, int y, int mode, Decor.Piece layer, float time) {
+    private static void modeIcon(GuiGraphicsExtractor graphics, int x, int y, int mode, Decor.Piece layer, float time) {
         for (int i = 0; i < 4; i++) {
             float on = DecorDraw.brightness(mode, i, time);
             int argb = colour(layer, i, 0.3F + 0.7F * on);
@@ -1068,7 +1068,7 @@ final class DecorPanel implements ScreenOverlay {
     }
 
     /** How much: more of the kind's own thing. */
-    private static void amountIcon(GuiGraphics graphics, Decor.Kind kind, int amount, int x, int y, Decor.Piece layer) {
+    private static void amountIcon(GuiGraphicsExtractor graphics, Decor.Kind kind, int amount, int x, int y, Decor.Piece layer) {
         switch (kind) {
             case GARLAND -> graphics.fill(x + 1, y + 6 - amount / 2, x + 17, y + 7 + amount / 2 + (amount == 3 ? 1 : 0), colour(layer, 0, 1.0F));
             case BEADS -> {

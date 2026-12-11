@@ -36,7 +36,7 @@ final class TreeEffects {
         if (level == null) {
             return;
         }
-        RandomSource random = level.random;
+        RandomSource random = level.getRandom();
         for (int i = 0; i < count; i++) {
             level.addParticle(needle(), x + (random.nextDouble() - 0.5) * spread, y + (random.nextDouble() - 0.5) * spread * 0.5,
                     z + (random.nextDouble() - 0.5) * spread, 0.0, 0.0, 0.0);
@@ -56,7 +56,7 @@ final class TreeEffects {
             return;
         }
         Vec3 at = TreeSounds.at(tree, motion, hook);
-        RandomSource random = level.random;
+        RandomSource random = level.getRandom();
         for (int i = 0; i < 12; i++) {
             double angle = Math.PI * 2.0 * i / 12 + random.nextDouble() * 0.3;
             double rise = (random.nextDouble() - 0.3) * 0.05;
@@ -71,7 +71,7 @@ final class TreeEffects {
 
     /** One spark from a bulb, drifting up. */
     static void sparkle(Level level, Vec3 at) {
-        RandomSource random = level.random;
+        RandomSource random = level.getRandom();
         level.addParticle(ParticleTypes.END_ROD, at.x, at.y, at.z, (random.nextDouble() - 0.5) * 0.01, 0.012, (random.nextDouble() - 0.5) * 0.01);
     }
 
@@ -81,7 +81,7 @@ final class TreeEffects {
         if (level == null) {
             return;
         }
-        RandomSource random = level.random;
+        RandomSource random = level.getRandom();
         for (TreeMotion.Branch branch : motion.branches) {
             Vec3 at = TreeSounds.at(tree, motion, branch.hook);
             level.addParticle(ParticleTypes.END_ROD, at.x, at.y - 0.2, at.z, (random.nextDouble() - 0.5) * 0.03,

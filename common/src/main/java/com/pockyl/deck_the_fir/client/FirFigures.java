@@ -12,6 +12,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -143,7 +144,7 @@ final class FirFigures {
             if (!mine && moment.station() == null) {
                 return;
             }
-            Vec3 from = mine ? Minecraft.getInstance().gameRenderer.getMainCamera().position() : moment.station().toWorld(8.0F, 26.0F, -54.0F);
+            Vec3 from = mine ? Minecraft.getInstance().gameRenderer.mainCamera().position() : moment.station().toWorld(8.0F, 26.0F, -54.0F);
             Vector3f eye = toStage(from);
             if (Math.hypot(eye.x, eye.z) < 8.0) {
                 return;
@@ -192,7 +193,7 @@ final class FirFigures {
         }
 
         private void scatter(ItemStack of, Vec3 place, int count) {
-            ItemParticleOption bits = new ItemParticleOption(ParticleTypes.ITEM, of);
+            ItemParticleOption bits = new ItemParticleOption(ParticleTypes.ITEM, ItemStackTemplate.fromNonEmptyStack(of));
             for (int i = 0; i < count; i++) {
                 particle(bits, place, spread(0.08), 0.06 + spread(0.05), spread(0.08), 0.6F);
             }
