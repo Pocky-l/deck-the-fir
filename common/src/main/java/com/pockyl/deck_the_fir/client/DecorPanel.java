@@ -752,7 +752,7 @@ final class DecorPanel implements ScreenOverlay {
             return;
         }
         Decor.Piece piece = at.decor().get(bandPiece);
-        if (piece == null || GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_LEFT) != GLFW.GLFW_PRESS) {
+        if (piece == null || GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) != GLFW.GLFW_PRESS) {
             bandPiece = 0;
             return;
         }
@@ -816,13 +816,11 @@ final class DecorPanel implements ScreenOverlay {
         int w = font.width(name) + 8;
         int x = Math.max(2, right - w - 4);
         int y = Math.max(2, mouseY - 6);
-        graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 200);
+        graphics.nextStratum();
         graphics.fill(x, y, x + w, y + 13, 0xF0101A14);
         graphics.fill(x, y, x + w, y + 1, GOLD_DIM);
         graphics.fill(x, y + 12, x + w, y + 13, GOLD_DIM);
         graphics.drawString(font, name, x + 4, y + 3, 0xFFF4EAD0, false);
-        graphics.pose().popPose();
     }
 
     // --- Pictures ---------------------------------------------------------------------------------------------------------

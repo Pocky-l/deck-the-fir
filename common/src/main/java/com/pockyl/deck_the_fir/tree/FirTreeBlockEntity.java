@@ -7,16 +7,17 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 
 import com.pockyl.deck_the_fir.registry.ModContent;
@@ -90,11 +91,11 @@ public final class FirTreeBlockEntity extends BlockEntity {
         static Change load(CompoundTag tag) {
             Kind kind;
             try {
-                kind = Kind.valueOf(tag.getString("Kind"));
+                kind = Kind.valueOf(tag.getStringOr("Kind", ""));
             } catch (IllegalArgumentException e) {
                 kind = Kind.NONE;
             }
-            return new Change(kind, tag.getString("Hook"), tag.getString("From"), tag.getInt("Player"), tag.getInt("Serial"));
+            return new Change(kind, tag.getStringOr("Hook", ""), tag.getStringOr("From", ""), tag.getIntOr("Player", 0), tag.getIntOr("Serial", 0));
         }
     }
 
@@ -151,7 +152,7 @@ public final class FirTreeBlockEntity extends BlockEntity {
     private void changed(Change what) {
         change = what;
         setChanged();
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             FirTreeBlock.setLight(level, worldPosition, light());
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
@@ -159,7 +160,7 @@ public final class FirTreeBlockEntity extends BlockEntity {
 
     /** After placing: the light of what the item brought along. */
     public void updateLight() {
-        if (level != null && !level.isClientSide && !isRemoved()) {
+        if (level != null && !level.isClientSide() && !isRemoved()) {
             FirTreeBlock.setLight(level, worldPosition, light());
         }
     }
@@ -167,32 +168,26 @@ public final class FirTreeBlockEntity extends BlockEntity {
     // --- Saving and syncing ------------------------------------------------------------------------------------------
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.putLong(SEED, seed);
-        tag.put(Ornaments.TAG, ornaments.save(registries));
-        tag.put(Decor.TAG, decor.save());
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.putLong(SEED, seed);
+        ornaments.save(output);
+        output.store(Decor.TAG, CompoundTag.CODEC, decor.save());
     }
 
     @Override
-    public void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    public void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
         Ornaments before = null;
-        if (loadedOnce && level != null && level.isClientSide) {
+        if (loadedOnce && level != null && level.isClientSide()) {
             before = new Ornaments();
-            before.load(ornaments.save(registries), model(), registries);
+            before.copyFrom(ornaments);
         }
-        if (tag.contains(SEED)) {
-            seed = tag.getLong(SEED);
-        }
-        ornaments.load(tag.getList(Ornaments.TAG, Tag.TAG_COMPOUND), model(), registries);
-        if (tag.contains(Decor.TAG)) {
-            decor.load(tag.getCompound(Decor.TAG));
-        }
+        seed = input.getLong(SEED).orElse(seed);
+        ornaments.load(input, model());
+        input.read(Decor.TAG, CompoundTag.CODEC).ifPresent(decor::load);
         Change previous = change;
-        if (tag.contains(CHANGE)) {
-            change = Change.load(tag.getCompound(CHANGE));
-        }
+        change = input.read(CHANGE, CompoundTag.CODEC).map(Change::load).orElse(change);
         if (before != null && change.serial != previous.serial) {
             if (change.kind == Change.Kind.DECOR) {
                 TreeEvents.get().dressed(this, Decor.Kind.byId(change.hook), !"off".equals(change.from), change.player);
@@ -203,7 +198,7 @@ public final class FirTreeBlockEntity extends BlockEntity {
         loadedOnce = true;
         // Read while in the world (a command, a structure, a schematic): the blocks' light follows on the next tick.
         if (level instanceof ServerLevel server) {
-            server.getServer().tell(new TickTask(server.getServer().getTickCount(), this::updateLight));
+            server.getServer().schedule(new TickTask(server.getServer().getTickCount(), this::updateLight));
         }
     }
 
@@ -212,9 +207,7 @@ public final class FirTreeBlockEntity extends BlockEntity {
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
         if (level != null) {
-            CompoundTag tag = saveCustomOnly(level.registryAccess());
-            BlockEntity.addEntityType(tag, getType());
-            components.set(DataComponents.BLOCK_ENTITY_DATA, CustomData.of(tag));
+            components.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(getType(), saveCustomOnly(level.registryAccess())));
         }
     }
 
@@ -233,7 +226,7 @@ public final class FirTreeBlockEntity extends BlockEntity {
     @Override
     public boolean triggerEvent(int id, int param) {
         if (id == EVENT_SHAKE) {
-            if (level != null && level.isClientSide) {
+            if (level != null && level.isClientSide()) {
                 TreeEvents.get().shaken(this, param);
             }
             return true;

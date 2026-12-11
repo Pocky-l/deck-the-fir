@@ -4,12 +4,11 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.FastColor;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -20,6 +19,7 @@ import com.pockyl.deck_the_fir.tree.Decor;
 import com.pockyl.deck_the_fir.tree.FirModel;
 import com.pockyl.deck_the_fir.tree.FirPose;
 import com.pockyl.deck_the_fir.tree.FirTreeBlockEntity;
+import com.pockyl.diegesis.api.client.SceneBuffers;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -38,7 +38,7 @@ import java.util.TreeMap;
  * along the tree from the bottom up, and the lights play by their mode. Model pixels throughout, as {@link FirRenderer}.
  */
 final class DecorDraw {
-    static final ResourceLocation TEXTURE = DeckTheFir.id("textures/entity/fir_decor.png");
+    static final Identifier TEXTURE = DeckTheFir.id("textures/entity/fir_decor.png");
     private static final float TEX = 32.0F;
     /** Seconds a decoration takes to grow over the whole tree once it is put on. */
     private static final float REVEAL = 1.6F;
@@ -481,7 +481,7 @@ final class DecorDraw {
      * blocks, {@code glows} how strongly glows shine (dimmer by day), {@code detail} false for a far tree, which goes
      * without beads and rain.
      */
-    static void draw(FirTreeBlockEntity tree, TreeMotion motion, PoseStack poses, MultiBufferSource buffers, int[] lights, float glows,
+    static void draw(FirTreeBlockEntity tree, TreeMotion motion, PoseStack poses, SceneBuffers buffers, int[] lights, float glows,
             boolean detail, Direction facing, Camera camera) {
         // Set again by the snow below each frame, so it goes with the snow (drawn from it on the next frame).
         motion.snowy.clear();
@@ -505,7 +505,7 @@ final class DecorDraw {
                 // The one the panel's cursor is over shines out, so the player sees which it is.
                 int light = piece.id() == highlight ? LightTexture.FULL_BRIGHT : lights[0];
                 // Asked again for every decoration: the lights' glow is another buffer, which may end this one's batch.
-                VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
+                VertexConsumer consumer = buffers.getBuffer(RenderTypes.entityCutoutNoCull(TEXTURE));
                 switch (kind) {
                     case SNOW -> drawSnow(motion, built.snow, grown);
                     case RAIN -> {
@@ -529,9 +529,9 @@ final class DecorDraw {
     /** The camera's right, up and forward, in the model's own space. */
     private static void cameraAxes(Camera camera, Direction facing) {
         back.rotationY((float) Math.toRadians(-TreeMotion.turn(facing)));
-        back.transform(right.set(camera.getLeftVector()).negate());
-        back.transform(up.set(camera.getUpVector()));
-        back.transform(toward.set(camera.getLookVector()));
+        back.transform(right.set(camera.leftVector()).negate());
+        back.transform(up.set(camera.upVector()));
+        back.transform(toward.set(camera.forwardVector()));
     }
 
     /**
@@ -678,7 +678,7 @@ final class DecorDraw {
         float r = Math.min(1.0F, (rgb >> 16 & 0xFF) / 255.0F * bright);
         float g = Math.min(1.0F, (rgb >> 8 & 0xFF) / 255.0F * bright);
         float bl = Math.min(1.0F, (rgb & 0xFF) / 255.0F * bright);
-        consumer.addVertex(point.x, point.y, point.z, FastColor.ARGB32.colorFromFloat(1.0F, r, g, bl), u, v, OverlayTexture.NO_OVERLAY, light,
+        consumer.addVertex(point.x, point.y, point.z, ARGB.colorFromFloat(1.0F, r, g, bl), u, v, OverlayTexture.NO_OVERLAY, light,
                 normal.x, normal.y, normal.z);
     }
 
@@ -851,7 +851,7 @@ final class DecorDraw {
         }
     }
 
-    private static void drawLights(TreeMotion motion, MultiBufferSource buffers, VertexConsumer consumer, Matrix4f pose, Matrix3f normal3,
+    private static void drawLights(TreeMotion motion, SceneBuffers buffers, VertexConsumer consumer, Matrix4f pose, Matrix3f normal3,
             int light, List<Path> paths, List<Anchor> tips, Decor.Piece layer, float grown, float time, float glows) {
         float gap = LIGHT_GAPS[layer.amount() - 1];
         float size = switch (layer.shape()) {

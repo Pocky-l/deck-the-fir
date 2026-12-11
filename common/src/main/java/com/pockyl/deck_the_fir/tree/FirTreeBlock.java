@@ -3,13 +3,14 @@ package com.pockyl.deck_the_fir.tree;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -68,7 +69,7 @@ public final class FirTreeBlock extends HorizontalDirectionalBlock implements En
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockPos pos = context.getClickedPos();
         Level level = context.getLevel();
-        if (pos.getY() + 2 >= level.getMaxBuildHeight()) {
+        if (pos.getY() + 2 > level.getMaxY()) {
             return null;
         }
         for (int up = 1; up <= 2; up++) {
@@ -99,8 +100,8 @@ public final class FirTreeBlock extends HorizontalDirectionalBlock implements En
     }
 
     @Override
-    public BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos,
-            BlockPos neighborPos) {
+    public BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction direction,
+            BlockPos neighborPos, BlockState neighbor, RandomSource random) {
         TreePart part = state.getValue(PART);
         if (direction == Direction.UP && part != TreePart.TOP) {
             boolean whole = neighbor.is(this) && neighbor.getValue(PART).height == part.height + 1;
@@ -109,12 +110,12 @@ public final class FirTreeBlock extends HorizontalDirectionalBlock implements En
         if (direction == Direction.DOWN && !canSurvive(state, level, pos)) {
             return Blocks.AIR.defaultBlockState();
         }
-        return super.updateShape(state, direction, neighbor, level, pos, neighborPos);
+        return super.updateShape(state, level, ticks, pos, direction, neighborPos, neighbor, random);
     }
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide && player.isCreative()) {
+        if (!level.isClientSide() && player.isCreative()) {
             // As a door's lower half: in creative mode the stand block goes without a drop, whichever block was hit.
             BlockPos base = base(pos, state);
             if (!base.equals(pos) && level.getBlockState(base).is(this)) {
@@ -137,16 +138,16 @@ public final class FirTreeBlock extends HorizontalDirectionalBlock implements En
     @Override
     public RenderShape getRenderShape(BlockState state) {
         // The stand is a baked model under the base; the tree itself is drawn by its renderer.
-        return state.getValue(PART) == TreePart.BASE ? RenderShape.MODEL : RenderShape.ENTITYBLOCK_ANIMATED;
+        return state.getValue(PART) == TreePart.BASE ? RenderShape.MODEL : RenderShape.INVISIBLE;
     }
 
     @Override
-    public boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+    public boolean propagatesSkylightDown(BlockState state) {
         return true;
     }
 
     @Override
-    public int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
+    public int getLightBlock(BlockState state) {
         return 0;
     }
 
@@ -174,7 +175,7 @@ public final class FirTreeBlock extends HorizontalDirectionalBlock implements En
     @Override
     public void attack(BlockState state, Level level, BlockPos pos, Player player) {
         // A hit shakes the whole tree for everyone around; breaking goes on as usual.
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             BlockPos base = base(pos, state);
             level.blockEvent(base, this, FirTreeBlockEntity.EVENT_SHAKE, 0);
         }

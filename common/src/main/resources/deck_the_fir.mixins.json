@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.pockyl.deck_the_fir.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "RenderTypeAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

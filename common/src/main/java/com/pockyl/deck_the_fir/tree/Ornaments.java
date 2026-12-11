@@ -1,10 +1,11 @@
 package com.pockyl.deck_the_fir.tree;
 
-import net.minecraft.core.HolderLookup;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -13,8 +14,13 @@ import java.util.Map;
 /** What hangs on a tree: one item on each taken hook, by the hook's id. Saved on the block entity and kept on the item. */
 public final class Ornaments {
     public static final String TAG = "Ornaments";
-    private static final String HOOK = "Hook";
-    private static final String ITEM = "Item";
+
+    /** An ornament as it is saved: its hook and itself. One that cannot be read is left out, the others stay. */
+    private record Hung(String hook, ItemStack item) {
+        static final Codec<Hung> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.STRING.fieldOf("Hook").forGetter(Hung::hook),
+                ItemStack.CODEC.fieldOf("Item").forGetter(Hung::item)).apply(instance, Hung::new));
+    }
 
     private final Map<String, ItemStack> byHook = new LinkedHashMap<>();
     private final Map<String, ItemStack> view = Collections.unmodifiableMap(byHook);
@@ -72,25 +78,24 @@ public final class Ornaments {
         return Math.min(14, Math.round(glow * 2.5F));
     }
 
-    public ListTag save(HolderLookup.Provider registries) {
-        ListTag list = new ListTag();
-        byHook.forEach((hook, stack) -> {
-            CompoundTag entry = new CompoundTag();
-            entry.putString(HOOK, hook);
-            entry.put(ITEM, stack.save(registries));
-            list.add(entry);
-        });
-        return list;
+    /** Takes over what hangs on another tree, as it is. */
+    void copyFrom(Ornaments other) {
+        byHook.clear();
+        byHook.putAll(other.byHook);
+    }
+
+    public void save(ValueOutput output) {
+        ValueOutput.TypedOutputList<Hung> list = output.list(TAG, Hung.CODEC);
+        byHook.forEach((hook, stack) -> list.add(new Hung(hook, stack)));
     }
 
     /** Reads what hangs on {@code model}'s hooks; what hung on a hook it does not have moves to a free one. */
-    public void load(ListTag list, FirModel model, HolderLookup.Provider registries) {
+    public void load(ValueInput input, FirModel model) {
         byHook.clear();
         java.util.List<ItemStack> homeless = new java.util.ArrayList<>();
-        for (int i = 0; i < list.size(); i++) {
-            CompoundTag entry = list.getCompound(i);
-            String hook = entry.getString(HOOK);
-            ItemStack stack = ItemStack.parseOptional(registries, entry.getCompound(ITEM));
+        for (Hung hung : input.listOrEmpty(TAG, Hung.CODEC)) {
+            String hook = hung.hook();
+            ItemStack stack = hung.item();
             if (stack.isEmpty()) {
                 continue;
             }
@@ -116,6 +121,6 @@ public final class Ornaments {
 
     /** How many ornaments a saved tree holds, read from an item's tag without building them. */
     public static int countIn(CompoundTag blockEntityTag) {
-        return blockEntityTag == null ? 0 : blockEntityTag.getList(TAG, Tag.TAG_COMPOUND).size();
+        return blockEntityTag == null ? 0 : blockEntityTag.getListOrEmpty(TAG).size();
     }
 }

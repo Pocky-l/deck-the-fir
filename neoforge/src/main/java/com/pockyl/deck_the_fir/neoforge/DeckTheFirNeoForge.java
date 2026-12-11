@@ -11,30 +11,32 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 import com.pockyl.deck_the_fir.DeckTheFir;
+import com.pockyl.deck_the_fir.gametest.ModGameTests;
 import com.pockyl.deck_the_fir.registry.ModContent;
 import com.pockyl.deck_the_fir.registry.PockyModsTab;
 
+import java.util.Set;
 import java.util.function.BiFunction;
 
 /** NeoForge entry point. */
 @Mod(DeckTheFir.MOD_ID)
 public final class DeckTheFirNeoForge {
-    public DeckTheFirNeoForge(IEventBus modBus) {
+    public DeckTheFirNeoForge(IEventBus modBus, Dist dist) {
         modBus.addListener(DeckTheFirNeoForge::register);
         DeckTheFir.init(FMLPaths.CONFIGDIR.get());
         PockyModsTab.register(modBus, () -> new ItemStack(Items.SPRUCE_SAPLING), DeckTheFir::fillTab);
-        if (FMLEnvironment.dist == Dist.CLIENT) {
+        ModGameTests.register(modBus);
+        if (dist == Dist.CLIENT) {
             NeoForgeClient.init(modBus);
         }
     }
 
     private static <T extends BlockEntity> BlockEntityType<T> entityType(BiFunction<BlockPos, BlockState, T> factory, Block... blocks) {
-        return BlockEntityType.Builder.of(factory::apply, blocks).build(null);
+        return new BlockEntityType<>(factory::apply, Set.of(blocks));
     }
 
     private static void register(RegisterEvent event) {

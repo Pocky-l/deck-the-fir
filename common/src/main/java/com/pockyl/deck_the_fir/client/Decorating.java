@@ -1,7 +1,6 @@
 package com.pockyl.deck_the_fir.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -222,7 +221,7 @@ final class Decorating implements StationBehavior {
         Vec3 z = view.toWorld(0.0F, 0.0F, 1.0F).subtract(origin);
         toScene.set((float) x.x, (float) x.y, (float) x.z, (float) y.x, (float) y.y, (float) y.z, (float) z.x, (float) z.y, (float) z.z)
                 .invert();
-        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().subtract(origin);
+        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().position().subtract(origin);
         toScene.transform(eye.set((float) camera.x, (float) camera.y, (float) camera.z));
     }
 
@@ -313,7 +312,7 @@ final class Decorating implements StationBehavior {
         if (hook == null) {
             return;
         }
-        if (button == 1 || Screen.hasShiftDown()) {
+        if (button == 1 || Minecraft.getInstance().hasShiftDown()) {
             mode = Mode.TAKE;
             String target = takeTarget(tree, motion, hook);
             swept.add(target);

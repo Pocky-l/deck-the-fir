@@ -1,6 +1,8 @@
 package com.pockyl.deck_the_fir.registry;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.Item;
@@ -13,6 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 
+import com.pockyl.deck_the_fir.DeckTheFir;
 import com.pockyl.deck_the_fir.tree.FirTreeBlock;
 import com.pockyl.deck_the_fir.tree.FirTreeBlockEntity;
 import com.pockyl.deck_the_fir.tree.FirTreeItem;
@@ -43,7 +46,8 @@ public final class ModContent {
         // Needles brush when the tree is set up or taken down; stepped on, it is the wooden stand.
         SoundType sound = new SoundType(1.0F, 1.0F, ModSounds.TREE_BREAK, SoundEvents.AZALEA_LEAVES_STEP, ModSounds.TREE_PLACE,
                 ModSounds.TREE_HIT, SoundEvents.AZALEA_LEAVES_FALL);
-        FIR_TREE = new FirTreeBlock(BlockBehaviour.Properties.of().mapColor(MapColor.PLANT).strength(0.8F).sound(sound)
+        FIR_TREE = new FirTreeBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, DeckTheFir.id("fir_tree"))).mapColor(MapColor.PLANT)
+                .strength(0.8F).sound(sound)
                 .noOcclusion().dynamicShape().pushReaction(PushReaction.DESTROY)
                 .isRedstoneConductor((state, level, pos) -> false).isSuffocating((state, level, pos) -> false)
                 .isViewBlocking((state, level, pos) -> false).lightLevel(state -> state.getValue(FirTreeBlock.LIGHT)));
@@ -51,16 +55,22 @@ public final class ModContent {
     }
 
     public static void items(Sink<Item> sink) {
-        FIR_TREE_ITEM = new FirTreeItem(FIR_TREE, new Item.Properties().stacksTo(16));
+        FIR_TREE_ITEM = new FirTreeItem(FIR_TREE, properties("fir_tree").useBlockDescriptionPrefix().stacksTo(16));
         sink.register("fir_tree", FIR_TREE_ITEM);
         BAUBLES.clear();
         for (net.minecraft.world.item.DyeColor dye : net.minecraft.world.item.DyeColor.values()) {
-            Item bauble = new Item(new Item.Properties());
+            String name = dye.getName() + "_bauble";
+            Item bauble = new Item(properties(name));
             BAUBLES.add(bauble);
-            sink.register(dye.getName() + "_bauble", bauble);
+            sink.register(name, bauble);
         }
-        STAR_TOPPER = new Item(new Item.Properties().stacksTo(16));
+        STAR_TOPPER = new Item(properties("star_topper").stacksTo(16));
         sink.register("star_topper", STAR_TOPPER);
+    }
+
+    /** An item's properties: they carry its name from the start. */
+    private static Item.Properties properties(String name) {
+        return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, DeckTheFir.id(name)));
     }
 
     /** Makes block entity types: vanilla's builder takes a supplier type only the loaders can name. */

@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -14,6 +15,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -62,10 +64,7 @@ public final class FirTests {
         BlockPos floor = helper.absolutePos(FLOOR);
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(floor).add(0.0, 0.5, 0.0), Direction.UP, floor, false);
         stack.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
-        if (!(helper.getBlockEntity(BASE) instanceof FirTreeBlockEntity tree)) {
-            throw new AssertionError("No tree stands on the floor");
-        }
-        return tree;
+        return helper.getBlockEntity(BASE, FirTreeBlockEntity.class);
     }
 
     /** The first limb of the lowest tier: every tree has it. */
@@ -83,7 +82,7 @@ public final class FirTests {
             helper.assertTrue(state.getValue(FirTreeBlock.PART) == parts[up], "Block " + up + " is " + state.getValue(FirTreeBlock.PART));
             helper.assertTrue(state.getValue(FirTreeBlock.FACING) == Direction.SOUTH, "The tree faces " + state.getValue(FirTreeBlock.FACING));
         }
-        helper.assertTrue(helper.getBlockEntity(BASE) instanceof FirTreeBlockEntity tree && tree.model().hooks().size() > 40,
+        helper.assertTrue(helper.getBlockEntity(BASE, FirTreeBlockEntity.class).model().hooks().size() > 40,
                 "The tree has too few hooks");
         helper.succeed();
     }
@@ -360,7 +359,7 @@ public final class FirTests {
         tree.hang("top", new ItemStack(Items.NETHER_STAR), player);
         CompoundTag sent = tree.getUpdateTag(helper.getLevel().registryAccess());
         FirTreeBlockEntity seen = new FirTreeBlockEntity(tree.getBlockPos(), tree.getBlockState());
-        seen.loadWithComponents(sent, helper.getLevel().registryAccess());
+        seen.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), sent));
         helper.assertTrue(seen.ornaments().all().keySet().equals(tree.ornaments().all().keySet()), "The client sees other hooks taken");
         helper.assertTrue(seen.ornaments().get("top").is(Items.NETHER_STAR), "The client sees no star");
         FirTreeBlockEntity.Change last = seen.lastChange();

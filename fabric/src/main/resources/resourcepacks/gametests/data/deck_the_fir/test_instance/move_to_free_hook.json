@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "deck_the_fir:move_to_free_hook",
+  "environment": "minecraft:default",
+  "structure": "fabric-gametest-api-v1:empty",
+  "max_ticks": 100
+}

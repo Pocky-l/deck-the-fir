@@ -1,6 +1,6 @@
 package com.pockyl.deck_the_fir.station;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import com.pockyl.deck_the_fir.DeckTheFir;
 import com.pockyl.deck_the_fir.registry.ModContent;
@@ -14,7 +14,7 @@ import com.pockyl.diegesis.api.station.StationType;
  * station only carries the player's clicks ({@link FirLogic}).
  */
 public final class FirStation {
-    public static final ResourceLocation ID = DeckTheFir.id("fir_tree");
+    public static final Identifier ID = DeckTheFir.id("fir_tree");
     /** Actions the client sends, each with the hook ({@link #HOOK}) it is about. */
     public static final String HANG = "hang";
     public static final String TAKE = "take";

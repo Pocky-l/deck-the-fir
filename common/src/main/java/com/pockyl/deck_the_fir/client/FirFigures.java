@@ -114,7 +114,7 @@ final class FirFigures {
             }
             look(moment);
             float left = Math.min(moment.seconds(), 0.1F);
-            stage.clock = (level.getGameTime() + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true)) / 20.0 - left;
+            stage.clock = (level.getGameTime() + Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true)) / 20.0 - left;
             while (left > 0.0F) {
                 float step = Math.min(left, 0.025F);
                 stage.update(step);
@@ -143,7 +143,7 @@ final class FirFigures {
             if (!mine && moment.station() == null) {
                 return;
             }
-            Vec3 from = mine ? Minecraft.getInstance().gameRenderer.getMainCamera().getPosition() : moment.station().toWorld(8.0F, 26.0F, -54.0F);
+            Vec3 from = mine ? Minecraft.getInstance().gameRenderer.getMainCamera().position() : moment.station().toWorld(8.0F, 26.0F, -54.0F);
             Vector3f eye = toStage(from);
             if (Math.hypot(eye.x, eye.z) < 8.0) {
                 return;
@@ -212,7 +212,7 @@ final class FirFigures {
         @Override
         public void sound(String kind, Vector3f at) {
             switch (kind) {
-                case "bite" -> play(at, SoundEvents.GENERIC_EAT, 0.25F, 1.2F);
+                case "bite" -> play(at, SoundEvents.GENERIC_EAT.value(), 0.25F, 1.2F);
                 case "clap" -> play(at, SoundEvents.WOOL_PLACE, 0.5F, 1.8F);
                 default -> {
                 }

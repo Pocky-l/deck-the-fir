@@ -7,10 +7,10 @@
     "PWP"
   ],
   "key": {
-    "L": {"item": "minecraft:spruce_leaves"},
-    "S": {"item": "minecraft:spruce_sapling"},
-    "W": {"item": "minecraft:spruce_log"},
-    "P": {"item": "minecraft:spruce_planks"}
+    "L": "minecraft:spruce_leaves",
+    "S": "minecraft:spruce_sapling",
+    "W": "minecraft:spruce_log",
+    "P": "minecraft:spruce_planks"
   },
   "result": {"id": "deck_the_fir:fir_tree"}
 }

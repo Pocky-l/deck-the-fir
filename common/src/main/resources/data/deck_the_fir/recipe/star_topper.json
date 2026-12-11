@@ -7,12 +7,8 @@
     " N "
   ],
   "key": {
-    "N": {
-      "item": "minecraft:gold_nugget"
-    },
-    "G": {
-      "item": "minecraft:glowstone_dust"
-    }
+    "N": "minecraft:gold_nugget",
+    "G": "minecraft:glowstone_dust"
   },
   "result": {
     "id": "deck_the_fir:star_topper"

@@ -1,32 +1,59 @@
 package com.pockyl.deck_the_fir.client;
 
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.client.renderer.RenderStateShard;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
 
-import java.util.List;
+import com.pockyl.deck_the_fir.DeckTheFir;
+import com.pockyl.deck_the_fir.mixin.RenderTypeAccessor;
+
+import java.lang.reflect.Method;
 
 /** The tree's own render types. */
-final class FirRenderTypes extends RenderType {
+final class FirRenderTypes {
     /**
      * A soft glow: drawn as the game draws lightning (colour by vertex, added onto what is behind), but writing no depth.
      * Lightning's own type writes it, and a shader pack then draws no sky behind the glow's clear edge: a dark disc.
      */
-    static final RenderType GLOW = of("deck_the_fir_glow", List.of(RENDERTYPE_LIGHTNING_SHADER, LIGHTNING_TRANSPARENCY, CULL,
-            LEQUAL_DEPTH_TEST, COLOR_WRITE));
+    static final RenderType GLOW = glow("glow", true);
     /** {@link #GLOW} seen from both sides: the small glows of string lights, turned to the camera by hand. */
-    static final RenderType GLOW_BOTH = of("deck_the_fir_glow_both", List.of(RENDERTYPE_LIGHTNING_SHADER, LIGHTNING_TRANSPARENCY, NO_CULL,
-            LEQUAL_DEPTH_TEST, COLOR_WRITE));
+    static final RenderType GLOW_BOTH = glow("glow_both", false);
 
-    private FirRenderTypes(String name, VertexFormat format, VertexFormat.Mode mode, int bufferSize, boolean crumbling, boolean sort,
-            Runnable setup, Runnable clear) {
-        super(name, format, mode, bufferSize, crumbling, sort, setup, clear);
+    private FirRenderTypes() {
     }
 
-    /** A render type from state shards, built without {@code RenderType.create} (not public in plain Minecraft). */
-    private static RenderType of(String name, List<RenderStateShard> shards) {
-        return new FirRenderTypes(name, DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 256, false, true,
-                () -> shards.forEach(RenderStateShard::setupRenderState), () -> shards.forEach(RenderStateShard::clearRenderState));
+    private static RenderType glow(String name, boolean culled) {
+        RenderPipeline pipeline = RenderPipeline.builder()
+                .withLocation(DeckTheFir.id("pipeline/" + name))
+                .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+                .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+                .withUniform("Fog", UniformType.UNIFORM_BUFFER)
+                .withVertexShader("core/rendertype_lightning")
+                .withFragmentShader("core/rendertype_lightning")
+                .withBlend(BlendFunction.LIGHTNING)
+                .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
+                .withCull(culled)
+                .withDepthWrite(false)
+                .build();
+        asLightning(pipeline);
+        return RenderTypeAccessor.deck_the_fir$create("deck_the_fir_" + name, RenderSetup.builder(pipeline).sortOnUpload().createRenderSetup());
+    }
+
+    /** Under a shader pack (Iris) a pipeline it does not know is drawn by a program of another kind: this one is lightning's. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void asLightning(RenderPipeline pipeline) {
+        try {
+            ClassLoader loader = FirRenderTypes.class.getClassLoader();
+            Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi", true, loader);
+            Class<?> program = Class.forName("net.irisshaders.iris.api.v0.IrisProgram", true, loader);
+            Method assign = api.getMethod("assignPipeline", RenderPipeline.class, program);
+            assign.invoke(api.getMethod("getInstance").invoke(null), pipeline, Enum.valueOf((Class) program, "LIGHTNING"));
+        } catch (ReflectiveOperationException | LinkageError | IllegalArgumentException e) {
+            // No Iris, or one without that program: drawn as it is.
+        }
     }
 }

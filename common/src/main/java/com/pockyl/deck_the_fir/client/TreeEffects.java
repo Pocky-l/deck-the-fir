@@ -66,7 +66,7 @@ final class TreeEffects {
 
     /** Whether it is dark enough for the lights' sparkles: night under the sky, or a world without one. */
     static boolean dark(Level level) {
-        return level != null && (level.isNight() || !level.dimensionType().hasSkyLight());
+        return level != null && (level.isDarkOutside() || !level.dimensionType().hasSkyLight());
     }
 
     /** One spark from a bulb, drifting up. */

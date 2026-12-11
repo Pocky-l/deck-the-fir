@@ -2,7 +2,6 @@ package com.pockyl.deck_the_fir.tree;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -182,24 +181,24 @@ public final class Decor {
 
         /** A decoration read from a tag, from the world or from a client, every value brought into range; null for an unknown kind. */
         public static Piece load(CompoundTag tag) {
-            Kind kind = Kind.byId(tag.getString("Kind"));
-            return kind == null ? null : load(kind, tag.getInt("Id"), tag, tag.contains("Turn") ? tag.getShort("Turn") : kind.phase);
+            Kind kind = Kind.byId(tag.getStringOr("Kind", ""));
+            return kind == null ? null : load(kind, tag.getIntOr("Id", 0), tag, tag.getShortOr("Turn", (short) kind.phase));
         }
 
         private static Piece load(Kind kind, int id, CompoundTag tag, int turn) {
             Piece fallback = fresh(kind, id, turn);
-            int[] read = tag.contains("Colors") ? tag.getIntArray("Colors") : fallback.colors;
+            int[] read = tag.getIntArray("Colors").orElse(fallback.colors);
             int[] colors = Arrays.stream(read).filter(c -> c >= 0 && c < PALETTE.length).distinct().limit(MAX_COLORS).toArray();
             if (colors.length == 0) {
                 colors = fallback.colors;
             }
-            int from = clamp(tag.contains("From") ? tag.getByte("From") : 0, WHOLE);
-            int to = clamp(tag.contains("To") ? tag.getByte("To") : WHOLE, WHOLE);
+            int from = clamp(tag.getByteOr("From", (byte) 0), WHOLE);
+            int to = clamp(tag.getByteOr("To", (byte) WHOLE), WHOLE);
             return new Piece(id, kind,
-                    clamp(tag.contains("Style") ? tag.getByte("Style") : fallback.style, kind.styles - 1),
-                    clamp(tag.contains("Shape") ? tag.getByte("Shape") : fallback.shape, kind.shapes - 1),
-                    clamp(tag.contains("Mode") ? tag.getByte("Mode") : fallback.mode, kind.modes - 1),
-                    Math.max(1, Math.min(3, tag.contains("Amount") ? tag.getByte("Amount") : fallback.amount)), colors,
+                    clamp(tag.getByteOr("Style", (byte) fallback.style), kind.styles - 1),
+                    clamp(tag.getByteOr("Shape", (byte) fallback.shape), kind.shapes - 1),
+                    clamp(tag.getByteOr("Mode", (byte) fallback.mode), kind.modes - 1),
+                    Math.max(1, Math.min(3, tag.getByteOr("Amount", (byte) fallback.amount))), colors,
                     Math.min(from, to), Math.max(from, to), Math.floorMod(turn, 360));
         }
 
@@ -350,9 +349,9 @@ public final class Decor {
      */
     public void load(CompoundTag tag) {
         pieces.clear();
-        if (tag.contains(PIECES, Tag.TAG_LIST)) {
-            for (Tag entry : tag.getList(PIECES, Tag.TAG_COMPOUND)) {
-                Piece piece = Piece.load((CompoundTag) entry);
+        if (tag.getList(PIECES).isPresent()) {
+            for (CompoundTag entry : tag.getListOrEmpty(PIECES).compoundStream().toList()) {
+                Piece piece = Piece.load(entry);
                 if (piece != null) {
                     add(piece);
                 }
@@ -361,8 +360,9 @@ public final class Decor {
         }
         int id = 1;
         for (Kind kind : Kind.values()) {
-            if (tag.contains(kind.id, Tag.TAG_COMPOUND) && tag.getCompound(kind.id).getBoolean("On")) {
-                add(Piece.load(kind, id++, tag.getCompound(kind.id), kind.phase));
+            CompoundTag old = tag.getCompoundOrEmpty(kind.id);
+            if (old.getBooleanOr("On", false)) {
+                add(Piece.load(kind, id++, old, kind.phase));
             }
         }
     }

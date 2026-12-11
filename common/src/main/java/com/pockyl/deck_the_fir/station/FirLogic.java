@@ -1,7 +1,6 @@
 package com.pockyl.deck_the_fir.station;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -31,7 +30,7 @@ public final class FirLogic implements StationLogic {
 
     /** One click of {@code player} on {@code tree}. */
     public static void act(FirTreeBlockEntity tree, Player player, String action, CompoundTag data) {
-        String hook = data.getString(FirStation.HOOK);
+        String hook = data.getStringOr(FirStation.HOOK, "");
         switch (action) {
             case FirStation.HANG -> hang(tree, player, hook);
             case FirStation.TAKE -> giveBack(player, tree.take(hook, player));
@@ -47,7 +46,7 @@ public final class FirLogic implements StationLogic {
                     }
                 }
             }
-            case FirStation.MOVE -> tree.move(data.getString(FirStation.FROM), hook, player);
+            case FirStation.MOVE -> tree.move(data.getStringOr(FirStation.FROM, ""), hook, player);
             case FirStation.DECOR -> dress(tree, player, data);
             default -> {
             }
@@ -57,29 +56,29 @@ public final class FirLogic implements StationLogic {
 
     /** A decoration added, changed or taken off, or a whole dress put on; anything out of range is brought into it. */
     private static void dress(FirTreeBlockEntity tree, Player player, CompoundTag data) {
-        switch (data.getString(FirStation.OP)) {
+        switch (data.getStringOr(FirStation.OP, "")) {
             case FirStation.ADD -> {
-                Decor.Piece piece = Decor.Piece.load(data.getCompound(FirStation.PIECE));
+                Decor.Piece piece = Decor.Piece.load(data.getCompoundOrEmpty(FirStation.PIECE));
                 if (piece != null) {
                     tree.dress(decor -> decor.add(piece), piece.kind(), true, player);
                 }
             }
             case FirStation.SET -> {
-                Decor.Piece piece = Decor.Piece.load(data.getCompound(FirStation.PIECE));
+                Decor.Piece piece = Decor.Piece.load(data.getCompoundOrEmpty(FirStation.PIECE));
                 if (piece != null) {
                     tree.dress(decor -> decor.set(piece), piece.kind(), true, player);
                 }
             }
             case FirStation.REMOVE -> {
-                Decor.Piece piece = tree.decor().get(data.getInt(FirStation.PIECE_ID));
+                Decor.Piece piece = tree.decor().get(data.getIntOr(FirStation.PIECE_ID, 0));
                 if (piece != null) {
                     tree.dress(decor -> decor.remove(piece.id()), piece.kind(), false, player);
                 }
             }
             case FirStation.ALL -> {
                 List<Decor.Piece> all = new ArrayList<>();
-                for (Tag entry : data.getList(FirStation.PIECES, Tag.TAG_COMPOUND)) {
-                    Decor.Piece piece = Decor.Piece.load((CompoundTag) entry);
+                for (CompoundTag entry : data.getListOrEmpty(FirStation.PIECES).compoundStream().toList()) {
+                    Decor.Piece piece = Decor.Piece.load(entry);
                     if (piece != null) {
                         all.add(piece);
                     }

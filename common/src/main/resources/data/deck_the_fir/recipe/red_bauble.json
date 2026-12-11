@@ -3,15 +3,9 @@
   "category": "decorations",
   "group": "deck_the_fir:bauble",
   "ingredients": [
-    {
-      "item": "minecraft:glass_pane"
-    },
-    {
-      "item": "minecraft:red_dye"
-    },
-    {
-      "item": "minecraft:gold_nugget"
-    }
+    "minecraft:glass_pane",
+    "minecraft:red_dye",
+    "minecraft:gold_nugget"
   ],
   "result": {
     "id": "deck_the_fir:red_bauble",
