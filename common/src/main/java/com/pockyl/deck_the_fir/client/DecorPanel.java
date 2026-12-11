@@ -5,7 +5,9 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
 import com.pockyl.deck_the_fir.tree.Decor;
@@ -22,45 +24,55 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 
 /**
- * The tree's dressing box: a ribbon at the right edge of the screen that, clicked, slides out a panel to dress the tree. The
- * player adds what they want, one thing after another: a string of lights, another in other colours, tinsel round the top,
- * beads lower down. Under the ready dresses a row of "add" buttons, one per kind; below it the list of what the tree wears,
- * each with its picture in its colours and where on the tree it lies. A click on one opens it: how it is laid, the bulbs and how
- * they play, how much, the colours, and a little fir to pick the tiers it covers. Every change shows on the tree at once and can
- * be stepped back. No words: each button draws what it does, its name shows only under the cursor.
+ * The tree's dressing box: a wooden box lined with green cloth that slides in from the right edge of the screen when the bauble
+ * hanging there is clicked. Red tabs down its side turn its pages: the ready dresses first, then one page for each kind of
+ * decoration. A kind's page shows what of it the tree wears as a row of buttons with a plus at the end, and below it the one
+ * chosen: how it is laid, the bulbs and how they play, how much, the colours, and at the right a fir whose two gold pointers
+ * say which tiers it covers. Every change shows on the tree at once and can be stepped back. How the box looks: {@link PanelArt}.
  */
 final class DecorPanel implements ScreenOverlay {
-    private static final int WIDTH = 120;
-    private static final int MARGIN = 6;
-    private static final int PAD = 4;
-    private static final int HANDLE_W = 13;
-    private static final int HANDLE_H = 44;
-    /** The red ribbon across the panel's top, with the ready dresses on it. */
-    private static final int HEADER = 16;
-    /** The row of "add" buttons under it. */
-    private static final int ADD_ROW = 22;
-    private static final int ROW = 18;
-    private static final int CHIP_H = 14;
-    private static final int SWATCH = 9;
-    private static final int BAND_W = 22;
-    private static final float SLIDE_SECONDS = 0.2F;
+    private static final int WIDTH = 152;
+    private static final int MARGIN = 4;
+    /** On a big screen the box stays this tall, rather than half empty down to the bottom. */
+    private static final int TALLEST = 262;
+    /** Above the box: room for the snow and the bows on it. */
+    private static final int TOP = 10;
+    /** The wooden frame with the shade it throws on the cloth. */
+    private static final int FRAME = 10;
+    /** From the box's top edge to its first row: the garland and the page's name. */
+    private static final int HEADER = 38;
+    private static final int TAB_W = 24;
+    private static final int TAB_OUT = 21;
+    private static final int TAB_PITCH = 24;
+    private static final int TABS = 1 + Decor.Kind.values().length;
+    private static final int BUTTON_W = 19;
+    private static final int BUTTON_H = 18;
+    private static final int PITCH = 20;
+    private static final int CAPTION = 10;
+    private static final int GAP = 3;
+    /** The decorations of a kind shown at once in its row; the wheel moves on to the others. */
+    private static final int SHOWN = 5;
+    private static final int BAND_W = 30;
+    private static final int SWATCH_Y = 14;
+    private static final float SLIDE_SECONDS = 0.35F;
+    private static final float PRESS_SECONDS = 0.16F;
     private static final int HISTORY = 30;
 
-    private static final int BACK = 0xF2102A1C;
-    private static final int BACK_EDGE = 0xFF0B140F;
-    private static final int GOLD = 0xFFD8B25A;
-    private static final int GOLD_DIM = 0xFF8A6E34;
-    private static final int RIBBON = 0xFFB3242C;
-    private static final int RIBBON_DARK = 0xFF7A161C;
-    private static final int NEEDLES = 0xFF2E6B3A;
-    private static final int NEEDLES_DARK = 0xFF1C4626;
+    private static final int CREAM = 0xFFF6E7C1;
+    private static final int GOLD = 0xFFF6D46F;
+    private static final int GOLD_DIM = 0xFFA8741F;
     private static final int SNOW = 0xFFF6FAFF;
+
+    /** The lights of the garland over the box, while it shows no string of the tree's. */
+    private static final int[] GARLAND = {Decor.RED, Decor.GOLD, Decor.GREEN, Decor.BLUE};
 
     /** Remembered until the game closes: the panel was left open. */
     private static boolean open;
+    /** The page turned to: 0 the ready dresses, then one for each kind. Remembered too. */
+    private static int page;
 
-    /** A whole dress in one click: what it puts on, and three colours for its picture. */
-    private record Preset(String id, int[] look, List<Decor.Piece> pieces) {
+    /** A whole dress in one click: what it puts on. */
+    private record Preset(String id, List<Decor.Piece> pieces) {
         boolean worn(Decor decor) {
             List<Decor.Piece> have = decor.pieces();
             if (have.size() != pieces.size()) {
@@ -89,27 +101,27 @@ final class DecorPanel implements ScreenOverlay {
 
     /** Ready dresses whose colours go together; the last one takes everything off. */
     private static final List<Preset> PRESETS = List.of(
-            new Preset("classic", new int[] {Decor.RED, Decor.GOLD, Decor.WARM_WHITE}, List.of(
+            new Preset("classic", List.of(
                     wear(Decor.Kind.LIGHTS, Decor.SPIRAL, Decor.ROUND, Decor.TWINKLE, 2, 0, W, Decor.WARM_WHITE),
                     wear(Decor.Kind.GARLAND, Decor.SPIRAL, 0, 0, 2, 0, W, Decor.GOLD),
                     wear(Decor.Kind.BEADS, Decor.SWAGS, 0, 0, 2, 0, W, Decor.RED))),
-            new Preset("nordic", new int[] {Decor.WARM_WHITE, Decor.SILVER, 11}, List.of(
+            new Preset("nordic", List.of(
                     wear(Decor.Kind.LIGHTS, Decor.SPIRAL, Decor.TINY, Decor.TWINKLE, 3, 0, W, Decor.WARM_WHITE),
                     wear(Decor.Kind.BEADS, Decor.SWAGS, 0, 0, 1, 0, W, Decor.SILVER, 11),
                     wear(Decor.Kind.RAIN, 1, 0, 0, 1, 0, W, Decor.SILVER),
                     wear(Decor.Kind.SNOW, 0, 0, 0, 2, 0, W, Decor.WARM_WHITE))),
-            new Preset("candy", new int[] {Decor.RED, 11, Decor.RED}, List.of(
+            new Preset("candy", List.of(
                     wear(Decor.Kind.LIGHTS, Decor.SWAGS, Decor.ROUND, Decor.ALTERNATE, 2, 0, W, Decor.RED, 11),
                     wear(Decor.Kind.GARLAND, Decor.SPIRAL, 0, 0, 2, 0, W, Decor.RED, 11))),
-            new Preset("victorian", new int[] {Decor.GOLD, 14, Decor.WARM_WHITE}, List.of(
+            new Preset("victorian", List.of(
                     wear(Decor.Kind.LIGHTS, Decor.TIPS, Decor.CONE, Decor.TWINKLE, 2, 0, W, Decor.WARM_WHITE),
                     wear(Decor.Kind.GARLAND, Decor.SWAGS, 0, 0, 2, 0, W, Decor.GOLD),
                     wear(Decor.Kind.BEADS, Decor.SPIRAL, 0, 0, 2, 0, W, 14, Decor.GOLD))),
-            new Preset("rainbow", new int[] {Decor.RED, Decor.GREEN, Decor.BLUE}, List.of(
+            new Preset("rainbow", List.of(
                     wear(Decor.Kind.LIGHTS, Decor.SPIRAL, Decor.ROUND, Decor.CHASE, 3, 0, W, Decor.RED, Decor.GOLD, Decor.GREEN, Decor.BLUE),
                     wear(Decor.Kind.GARLAND, Decor.SPIRAL, 0, 0, 1, 0, W, 8, 6, 9),
                     wear(Decor.Kind.BEADS, Decor.SWAGS, 0, 0, 2, 0, W, 3, 5))),
-            new Preset("bare", new int[0], List.of()));
+            new Preset("bare", List.of()));
 
     /**
      * The colours a second, third... decoration of a kind comes in, so two strings read apart the moment they are added; the
@@ -131,19 +143,21 @@ final class DecorPanel implements ScreenOverlay {
 
     private final Supplier<FirTreeBlockEntity> tree;
     private final Decorating owner;
+    private final PanelArt art = new PanelArt();
     private float slide;
     private long last;
     private final List<Hit> hits = new ArrayList<>();
-    private Hit hovered;
-    /** The decoration opened for changing, by id; 0 for none. */
-    private int expanded;
-    /** How far the list is scrolled, pixels, and whether to bring the end into view on the next frame (just added). */
-    private float scroll;
-    private boolean toEnd;
-    private int listTop;
-    private int listBottom;
-    /** The decoration the cursor is over in the list, drawn lit up on the tree; 0 for none. */
+    /** The decoration chosen on its kind's page, by id; the kind's last one when it is of another kind or gone. */
+    private int chosen;
+    /** The first decoration of the kind shown in its row. */
+    private int first;
+    /** The decoration the cursor is over, drawn lit up on the tree; 0 for none. */
     private int pointed;
+    private boolean overBauble;
+    /** Where and when the mouse last pressed, for the button under it to sink. */
+    private double pressX;
+    private double pressY;
+    private long pressedAt;
     /** The band being dragged on the little fir: whose, which edge (true: the top), and the fir's place on the screen. */
     private int bandPiece;
     private boolean bandTop;
@@ -171,15 +185,18 @@ final class DecorPanel implements ScreenOverlay {
             }
         }
         Minecraft minecraft = Minecraft.getInstance();
-        int width = minecraft.getWindow().getGuiScaledWidth();
-        int left = width - Math.round(WIDTH * slide);
-        return slide > 0.02F && mouseX >= left && mouseY >= MARGIN && mouseY < minecraft.getWindow().getGuiScaledHeight() - MARGIN;
+        int left = left(minecraft.getWindow().getGuiScaledWidth());
+        return slide > 0.02F && mouseX >= left && mouseY >= TOP && mouseY < bottom(minecraft.getWindow().getGuiScaledHeight());
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         for (Hit hit : hits) {
             if (hit.contains(mouseX, mouseY) && hit.action() != null) {
+                pressX = mouseX;
+                pressY = mouseY;
+                pressedAt = System.nanoTime();
+                art.burst(mouseX, mouseY);
                 hit.action().run();
                 return true;
             }
@@ -189,7 +206,7 @@ final class DecorPanel implements ScreenOverlay {
 
     @Override
     public void mouseScrolled(double mouseX, double mouseY, double amount) {
-        scroll -= (float) amount * ROW;
+        first -= (int) Math.signum(amount);
     }
 
     @Override
@@ -220,8 +237,8 @@ final class DecorPanel implements ScreenOverlay {
         }
         remember(at);
         owner.addPiece(piece);
-        expanded = piece.id();
-        toEnd = true;
+        chosen = piece.id();
+        page = kind.ordinal() + 1;
         click(1.5F);
     }
 
@@ -234,9 +251,6 @@ final class DecorPanel implements ScreenOverlay {
     private void takeOff(FirTreeBlockEntity at, Decor.Piece piece) {
         remember(at);
         owner.removePiece(piece);
-        if (expanded == piece.id()) {
-            expanded = 0;
-        }
         click(0.8F);
     }
 
@@ -252,8 +266,6 @@ final class DecorPanel implements ScreenOverlay {
         }
         remember(at);
         owner.dressAll(next);
-        expanded = 0;
-        scroll = 0.0F;
         click(1.5F);
     }
 
@@ -264,9 +276,6 @@ final class DecorPanel implements ScreenOverlay {
         }
         List<Decor.Piece> before = history.pop();
         owner.dressAll(before);
-        if (before.stream().noneMatch(p -> p.id() == expanded)) {
-            expanded = 0;
-        }
         click(1.0F);
     }
 
@@ -286,6 +295,16 @@ final class DecorPanel implements ScreenOverlay {
     private void toggle() {
         open = !open;
         click(open ? 1.3F : 1.0F);
+        // The box is set moving: what hangs on it lags behind and swings.
+        art.pull(open ? 70.0F : -70.0F);
+    }
+
+    private void turnTo(int next) {
+        page = next;
+        first = 0;
+        art.pull(16.0F);
+        art.flash();
+        click(1.25F);
     }
 
     private static void click(float pitch) {
@@ -294,14 +313,24 @@ final class DecorPanel implements ScreenOverlay {
 
     // --- Drawing ----------------------------------------------------------------------------------------------------------
 
+    private static int bottom(int height) {
+        return Math.min(height - MARGIN, TOP + TALLEST);
+    }
+
+    /** Where the box's left edge is now: it slides in a little too far and settles back. */
+    private int left(int width) {
+        float t = slide - 1.0F;
+        float eased = 1.0F + 2.0F * t * t * t + t * t;
+        return width - Math.round((WIDTH + MARGIN) * eased);
+    }
+
     @Override
     public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         long now = System.nanoTime();
         float dt = last == 0L ? 0.0F : Math.min(0.1F, (now - last) / 1.0E9F);
         last = now;
         float time = now / 1.0E9F % 10000.0F;
-        slide = open ? Math.min(1.0F, slide + dt / SLIDE_SECONDS) : Math.max(0.0F, slide - dt / SLIDE_SECONDS);
-        float eased = 1.0F - (1.0F - slide) * (1.0F - slide) * (1.0F - slide);
+        slide = Mth.clamp(slide + (open ? dt : -dt) / SLIDE_SECONDS, 0.0F, 1.0F);
         hits.clear();
         pointed = 0;
         FirTreeBlockEntity at = tree.get();
@@ -309,298 +338,398 @@ final class DecorPanel implements ScreenOverlay {
             DecorDraw.highlight = 0;
             return;
         }
+        art.tick(dt, time);
         int width = graphics.guiWidth();
         int height = graphics.guiHeight();
-        int left = width - Math.round(WIDTH * eased);
-
-        drawHandle(graphics, left, height, mouseX, mouseY, at);
-        if (eased > 0.01F) {
-            graphics.fill(left, MARGIN, width, height - MARGIN, BACK);
-            // A thin gold frame, as on a card of greetings.
-            graphics.fill(left, MARGIN, left + 1, height - MARGIN, GOLD);
-            graphics.fill(left + 1, MARGIN, width, MARGIN + 1, GOLD);
-            graphics.fill(left + 1, height - MARGIN - 1, width, height - MARGIN, GOLD);
-            graphics.fill(width - 1, MARGIN + 1, width, height - MARGIN - 1, GOLD_DIM);
-            drawPresets(graphics, at, left + 1, MARGIN + 1, WIDTH - 2, mouseX, mouseY);
-            int y = MARGIN + 1 + HEADER;
-            drawAdders(graphics, at, left + PAD, y + 3, WIDTH - PAD * 2, mouseX, mouseY, time);
-            listTop = y + ADD_ROW + 1;
-            listBottom = height - MARGIN - 2;
-            graphics.fill(left + PAD, listTop - 1, width - PAD, listTop, GOLD_DIM);
-            drawList(graphics, at, left + PAD, WIDTH - PAD * 2, mouseX, mouseY, time);
+        int left = left(width);
+        int bottom = bottom(height);
+        Decor.Piece piece = chosenPiece(at);
+        if (slide > 0.0F) {
+            drawTabs(graphics, at, left, mouseX, mouseY);
+            PanelArt.nine(graphics, PanelArt.PANEL, left, TOP, WIDTH, bottom - TOP, 0, 0, 56, 56, 12);
+            art.snowfall(graphics, left + 8, TOP + 8, WIDTH - 16, bottom - TOP - 16);
+            drawTitle(graphics, left);
+            int x = left + FRAME;
+            int w = WIDTH - FRAME * 2;
+            int y0 = TOP + HEADER;
+            int y1 = bottom - FRAME - 1;
+            if (page == 0) {
+                drawSets(graphics, at, x, y0, w, y1 - BUTTON_H - GAP, mouseX, mouseY, time);
+            } else {
+                drawKind(graphics, at, Decor.Kind.values()[page - 1], piece, x, y0, w, y1, mouseX, mouseY, time);
+            }
+            drawUndo(graphics, at, x, y1 - BUTTON_H, mouseX, mouseY);
+            // The garland over the box shows the string of lights being changed, as it will be on the tree.
+            boolean lights = piece != null && piece.kind() == Decor.Kind.LIGHTS;
+            art.top(graphics, left, TOP, WIDTH, lights ? piece.colors() : GARLAND, lights ? piece.shape() : Decor.ROUND,
+                    lights ? piece.mode() : Decor.TWINKLE);
+            art.holly(graphics, left - 5, bottom - 10);
+            art.holly(graphics, left + WIDTH - 17, bottom - 10);
         }
+        drawBauble(graphics, at, left, height, mouseX, mouseY);
         dragBand(at, mouseY);
-        hovered = null;
+        Hit hovered = null;
         for (Hit hit : hits) {
             if (hit.contains(mouseX, mouseY)) {
                 hovered = hit;
             }
         }
-        DecorDraw.highlight = eased > 0.5F ? pointed : 0;
+        DecorDraw.highlight = slide > 0.5F ? pointed : 0;
+        art.sparks(graphics);
         if (hovered != null && hovered.name() != null && bandPiece == 0) {
-            drawName(graphics, hovered.name(), Math.min(left, width - 2) - 4, mouseY);
+            drawName(graphics, hovered.name(), mouseX, mouseY);
         }
     }
 
-    /** The red ribbon across the top, the ready dresses on it as baubles, and the bare tree. */
-    private void drawPresets(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, int x, int y, int w, int mouseX, int mouseY) {
-        graphics.fill(x, y, x + w, y + HEADER, RIBBON);
-        graphics.fill(x, y + 1, x + w, y + 2, GOLD_DIM);
-        graphics.fill(x, y + HEADER - 2, x + w, y + HEADER - 1, GOLD_DIM);
-        graphics.fill(x, y + HEADER - 1, x + w, y + HEADER, RIBBON_DARK);
-        int pitch = 19;
-        int cx = x + (w - PRESETS.size() * pitch) / 2 + 1;
-        for (Preset preset : PRESETS) {
-            boolean worn = preset.worn(at.decor());
-            int px = cx;
-            int py = y + 3;
-            boolean over = mouseX >= px && mouseX < px + 17 && mouseY >= py && mouseY < py + 10;
-            if (worn) {
-                graphics.fill(px - 1, py - 1, px + 18, py + 11, GOLD);
+    /** The decoration the open page is about, or null. */
+    private Decor.Piece chosenPiece(FirTreeBlockEntity at) {
+        if (page == 0) {
+            return null;
+        }
+        Decor.Kind kind = Decor.Kind.values()[page - 1];
+        Decor.Piece piece = null;
+        for (Decor.Piece worn : at.decor().pieces()) {
+            if (worn.kind() == kind && (piece == null || piece.id() != chosen)) {
+                piece = worn;
             }
-            graphics.fill(px, py, px + 17, py + 10, worn ? 0xFF5A1015 : over ? 0xFF8E1C23 : RIBBON_DARK);
-            if (preset.look().length == 0) {
-                // The bare tree: a little fir with nothing on.
-                for (int r = 0; r < 8; r++) {
-                    int half = Math.max(1, (r + 2) / 2);
-                    graphics.fill(px + 8 - half, py + 1 + r, px + 9 + half, py + 2 + r, r % 3 == 2 ? NEEDLES_DARK : NEEDLES);
-                }
-            } else {
-                for (int i = 0; i < 3; i++) {
-                    ball(graphics, px + 3 + i * 5 + 1, py + 5, 2, 0xFF000000 | Decor.PALETTE[preset.look()[i]]);
+        }
+        chosen = piece == null ? 0 : piece.id();
+        return piece;
+    }
+
+    private static Component pageName(int page) {
+        return Component.translatable(page == 0 ? "deck_the_fir.decor.sets" : "deck_the_fir.decor." + Decor.Kind.values()[page - 1].id);
+    }
+
+    /** The page's name between two gold lines. */
+    private static void drawTitle(GuiGraphicsExtractor graphics, int left) {
+        Font font = Minecraft.getInstance().font;
+        Component name = pageName(page);
+        int w = font.width(name);
+        int x = left + (WIDTH - w) / 2;
+        int y = TOP + HEADER - 11;
+        graphics.text(font, name, x, y, CREAM, true);
+        graphics.fill(left + 14, y + 3, x - 5, y + 4, GOLD_DIM);
+        graphics.fill(x + w + 4, y + 3, left + WIDTH - 14, y + 4, GOLD_DIM);
+    }
+
+    /** The red tabs down the box's left side, one for each page; gold dots on a kind's tab: how many of it the tree wears. */
+    private void drawTabs(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, int left, int mouseX, int mouseY) {
+        boolean bare = at.decor().isBare();
+        for (int i = 0; i < TABS; i++) {
+            int tab = i;
+            boolean here = page == i;
+            int y = TOP + 18 + i * TAB_PITCH;
+            int x = left - Math.round(TAB_OUT * Math.min(1.0F, slide * 1.6F)) - (here ? 2 : 0);
+            boolean over = over(mouseX, mouseY, x, y, left, y + 22);
+            PanelArt.sprite(graphics, PanelArt.BUTTONS, x, y, here ? 48 : over ? 24 : 0, 20, TAB_W, 22);
+            PanelArt.sprite(graphics, PanelArt.ICONS, x + (over && !here ? 2 : 3), y + 3, i * 16, 0, 16, 16);
+            if (i > 0) {
+                Decor.Kind kind = Decor.Kind.values()[i - 1];
+                int worn = (int) at.decor().pieces().stream().filter(p -> p.kind() == kind).count();
+                for (int d = 0; d < Math.min(worn, 5); d++) {
+                    graphics.fill(x + 1, y + 17 - d * 3, x + 3, y + 19 - d * 3, GOLD);
                 }
             }
-            hits.add(new Hit(px, py, px + 17, py + 10, () -> dressAll(at, preset),
-                    Component.translatable("deck_the_fir.decor.preset." + preset.id())));
-            cx += pitch;
+            if (bare && i < 2) {
+                art.twinkle(graphics, x + 11, y + 1, i * 0.8F);
+            }
+            hits.add(new Hit(x, y, left, y + 22, here ? null : () -> turnTo(tab), pageName(i)));
         }
     }
 
-    /** One button per kind that adds a new one of it, and the step back at the end of the row. */
-    private void drawAdders(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, int x, int y, int w, int mouseX, int mouseY, float time) {
-        Decor decor = at.decor();
-        int bw = 18;
-        int pitch = 20;
-        boolean bare = decor.isBare();
-        for (Decor.Kind kind : Decor.Kind.values()) {
-            int bx = x + kind.ordinal() * pitch;
-            boolean can = decor.canAdd(kind);
-            boolean over = mouseX >= bx && mouseX < bx + bw && mouseY >= y && mouseY < y + 16;
-            // While the tree is bare a glint runs along the buttons: this is where dressing starts.
-            float glint = bare ? Math.max(0.0F, 1.0F - Math.abs((time * 1.4F) % 3.0F - kind.ordinal() * 0.35F) * 3.0F) : 0.0F;
-            graphics.fill(bx, y, bx + bw, y + 16, !can ? 0xFF141C17 : over ? 0xFF2C4A35 : 0xFF1B2E22);
-            graphics.fill(bx, y, bx + bw, y + 1, over && can ? GOLD : glint > 0.0F ? blend(GOLD_DIM, GOLD, glint) : 0x30FFFFFF);
-            Decor.Piece look = Decor.Piece.fresh(kind, 0, 0);
-            if (decor.has(kind) && !kind.single()) {
-                int[][] next = NEXT_COLOURS[kind.ordinal()];
-                long same = decor.pieces().stream().filter(p -> p.kind() == kind).count();
-                look = look.look(look.style(), look.shape(), look.mode(), look.amount(), next[(int) ((same - 1) % next.length)]);
-            }
-            kindIcon(graphics, kind, look, bx + 1, y + 2, time, can ? 1.0F : 0.4F);
-            // A gold plus in the corner: a click adds one.
-            int plus = can ? (over ? 0xFFFFE9A8 : GOLD) : GOLD_DIM;
-            graphics.fill(bx + bw - 6, y + 2, bx + bw - 1, y + 3, plus);
-            graphics.fill(bx + bw - 4, y, bx + bw - 3, y + 5, plus);
-            String name = can ? "deck_the_fir.decor.add." + kind.id
-                    : decor.pieces().size() >= Decor.MAX_PIECES ? "deck_the_fir.decor.add.full" : "deck_the_fir.decor.add." + kind.id + ".on";
-            hits.add(new Hit(bx, y, bx + bw, y + 16, () -> add(at, kind), Component.translatable(name)));
+    /** The bauble on its thread: from the screen's top while the box is shut, under the tabs while it is open. */
+    private void drawBauble(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, int left, int height, int mouseX, int mouseY) {
+        int x = Math.min(left, graphics.guiWidth()) - TAB_OUT - 1;
+        int tabsEnd = TOP + 18 + TABS * TAB_PITCH - 4;
+        int from = Math.round(Mth.lerp(slide, 0.0F, tabsEnd));
+        int y = Math.round(Mth.lerp(slide, height * 0.4F, tabsEnd + 9));
+        boolean over = over(mouseX, mouseY, x - 2, y, x + PanelArt.BAUBLE_W + 2, y + PanelArt.BAUBLE_H);
+        if (over && !overBauble) {
+            art.pull(34.0F);
         }
-        // The step back: an arrow turning back on itself.
-        int ux = x + w - 13;
+        overBauble = over;
+        art.bauble(graphics, x, from, y, over, !open && at.decor().isBare());
+        hits.add(new Hit(x - 2, y, x + PanelArt.BAUBLE_W + 2, y + PanelArt.BAUBLE_H, this::toggle,
+                Component.translatable(open ? "deck_the_fir.decor.close" : "deck_the_fir.decor.open")));
+    }
+
+    /** A step back, in the box's bottom left corner. */
+    private void drawUndo(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, int x, int y, int mouseX, int mouseY) {
         boolean can = !history.isEmpty();
-        boolean over = mouseX >= ux && mouseX < ux + 13 && mouseY >= y && mouseY < y + 16;
-        graphics.fill(ux, y, ux + 13, y + 16, over && can ? 0xFF2C4A35 : 0xFF17261D);
-        int arrow = can ? (over ? 0xFFFFE9A8 : GOLD) : 0xFF4A5A50;
-        graphics.fill(ux + 4, y + 4, ux + 10, y + 5, arrow);
-        graphics.fill(ux + 10, y + 5, ux + 11, y + 10, arrow);
-        graphics.fill(ux + 4, y + 10, ux + 10, y + 11, arrow);
-        graphics.fill(ux + 3, y + 3, ux + 4, y + 6, arrow);
-        graphics.fill(ux + 2, y + 4, ux + 3, y + 5, arrow);
-        hits.add(new Hit(ux, y, ux + 13, y + 16, () -> stepBack(at), Component.translatable("deck_the_fir.decor.undo")));
+        int down = button(graphics, x, y, BUTTON_W + 3, BUTTON_H, false, can, mouseX, mouseY, can ? () -> stepBack(at) : null,
+                Component.translatable("deck_the_fir.decor.undo"));
+        PanelArt.tint(1.0F, 1.0F, 1.0F, can ? 1.0F : 0.3F);
+        PanelArt.sprite(graphics, PanelArt.ICONS, x + 3, y + 1 + down, 96, 0, 16, 16);
+        PanelArt.tint(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
-    /** What the tree wears, one row each in the order added; the opened one shows its settings under its row. */
-    private void drawList(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, int x, int w, int mouseX, int mouseY, float time) {
-        List<Decor.Piece> pieces = at.decor().pieces();
-        if (pieces.stream().noneMatch(p -> p.id() == expanded) && bandPiece == 0) {
-            expanded = 0;
-        }
-        int tiers = tierCount(at);
-        int content = 0;
-        for (Decor.Piece piece : pieces) {
-            content += ROW + 1 + (piece.id() == expanded ? editorHeight(piece.kind()) + 1 : 0);
-        }
-        int visible = listBottom - listTop;
-        if (toEnd) {
-            scroll = content;
-            toEnd = false;
-        }
-        scroll = Math.max(0.0F, Math.min(scroll, Math.max(0, content - visible)));
-        if (pieces.isEmpty()) {
-            // Nothing on yet: a little arrow bobs under the "add" buttons.
-            int bob = (int) Math.round(Math.sin(time * 4.0) * 1.5);
-            int cx = x + w / 2 - 12;
-            int cy = listTop + 8 + bob;
-            for (int i = 0; i < 4; i++) {
-                graphics.fill(cx - i, cy + i, cx + i + 1, cy + i + 1, GOLD_DIM);
+    // --- The ready dresses ------------------------------------------------------------------------------------------------
+
+    /** Six cards, each with a fir in that dress; the one under the cursor lights up, the one worn is framed in gold. */
+    private void drawSets(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, int x, int y0, int w, int y1, int mouseX, int mouseY, float time) {
+        int cw = (w - 4) / 2;
+        int rows = (PRESETS.size() + 1) / 2;
+        int ch = Math.min(62, (y1 - y0 - (rows - 1) * 3) / rows);
+        for (int i = 0; i < PRESETS.size(); i++) {
+            Preset preset = PRESETS.get(i);
+            int cx = x + i % 2 * (cw + 4);
+            int cy = y0 + i / 2 * (ch + 3);
+            boolean worn = preset.worn(at.decor());
+            boolean over = over(mouseX, mouseY, cx, cy, cx + cw, cy + ch);
+            int down = button(graphics, cx, cy, cw, ch, worn, true, mouseX, mouseY, worn ? null : () -> dressAll(at, preset),
+                    Component.translatable("deck_the_fir.decor.preset." + preset.id()));
+            drawDressed(graphics, preset, cx + (cw - 36) / 2, cy + (ch - 44) / 2 + down, time, over || worn);
+            if (worn) {
+                art.twinkle(graphics, cx + 4, cy + 4, 0.0F);
+                art.twinkle(graphics, cx + cw - 12, cy + ch - 14, 0.9F);
             }
+        }
+    }
+
+    private static void drawDressed(GuiGraphicsExtractor graphics, Preset preset, int x, int y, float time, boolean lit) {
+        PanelArt.sprite(graphics, PanelArt.FIR, x, y, 0, 0, 36, 44);
+        for (Decor.Piece piece : preset.pieces()) {
+            int[] colours = piece.colors();
+            switch (piece.kind()) {
+                case GARLAND -> PanelArt.tinted(graphics, PanelArt.FIR, x, y, 36, 0, 36, 44, PanelArt.rgb(colours, 0), 1.0F, 1.0F);
+                case BEADS -> PanelArt.tinted(graphics, PanelArt.FIR, x, y, 72, 0, 36, 44, PanelArt.rgb(colours, 0), 1.0F, 1.0F);
+                case SNOW -> PanelArt.sprite(graphics, PanelArt.FIR, x, y, 144, 0, 36, 44);
+                case RAIN -> {
+                }
+                case LIGHTS -> {
+                    // The lights tier by tier, so several colours and the way they play show.
+                    for (int row = 0; row < 11; row++) {
+                        float on = lit ? DecorDraw.brightness(piece.mode(), row, time) : 0.8F;
+                        PanelArt.tinted(graphics, PanelArt.FIR, x, y + row * 4, 108, row * 4, 36, 4, PanelArt.rgb(colours, row),
+                                0.4F + 0.6F * on, 1.0F);
+                    }
+                }
+            }
+        }
+    }
+
+    // --- The page of a kind -----------------------------------------------------------------------------------------------
+
+    private void drawKind(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, Decor.Kind kind, Decor.Piece piece, int x, int y0, int w, int y1,
+            int mouseX, int mouseY, float time) {
+        if (piece == null) {
+            drawEmpty(graphics, at, kind, x, y0, w, y1, mouseX, mouseY);
             return;
         }
-        graphics.enableScissor(x, listTop, x + w, listBottom);
-        int y = listTop - Math.round(scroll);
-        for (Decor.Piece piece : pieces) {
-            y = drawRow(graphics, at, piece, x, y, w, mouseX, mouseY, time, tiers) + 1;
+        drawWorn(graphics, at, kind, piece, x, y0, mouseX, mouseY, time);
+        int rows = (kind.styles > 1 ? 1 : 0) + (kind.shapes > 1 ? 1 : 0) + (kind.modes > 1 ? 1 : 0) + 1;
+        // Many rows: the colours lie under them and the fir, over the whole width; few: under the rows, beside the fir.
+        boolean wide = rows > 3;
+        int columns = wide ? 8 : 6;
+        int lines = kind.coloured() ? (Decor.PALETTE.length + columns - 1) / columns : 0;
+        int top = y0 + BUTTON_H + 4;
+        int floor = y1 - BUTTON_H - 2;
+        int needed = rows * (CAPTION + BUTTON_H + GAP) + (lines > 0 ? CAPTION + lines * SWATCH_Y : 0);
+        // A low screen: the names of the rows go first.
+        int caption = top + needed > floor ? 0 : CAPTION;
+        int y = top;
+        if (kind.styles > 1) {
+            caption(graphics, kind == Decor.Kind.RAIN ? "length" : "pattern", x, y, caption);
+            y += caption;
+            for (int s = 0; s < kind.styles; s++) {
+                int bx = x + s * PITCH;
+                Decor.Piece next = piece.look(s, piece.shape(), piece.mode(), piece.amount(), piece.colors());
+                int down = choice(graphics, at, bx, y, piece.style() == s, next, mouseX, mouseY, kind.id + ".style." + s);
+                PanelArt.smallFir(graphics, bx + 2, y + 1 + down, kind == Decor.Kind.RAIN ? 5 + s : 1 + s,
+                        Decor.PALETTE[kind == Decor.Kind.RAIN ? Decor.SILVER : Decor.GOLD]);
+            }
+            y += BUTTON_H + GAP;
         }
-        graphics.disableScissor();
-        if (content > visible) {
-            // Where in the list the view is: a thin gold thumb at the panel's edge.
-            int track = visible - 2;
-            int thumb = Math.max(8, track * visible / content);
-            int ty = listTop + 1 + Math.round((track - thumb) * scroll / (content - visible));
-            graphics.fill(x + w + 1, ty, x + w + 2, ty + thumb, GOLD_DIM);
+        if (kind.shapes > 1) {
+            caption(graphics, "bulbs", x, y, caption);
+            y += caption;
+            for (int s = 0; s < kind.shapes; s++) {
+                int bx = x + s * PITCH;
+                Decor.Piece next = piece.look(piece.style(), s, piece.mode(), piece.amount(), piece.colors());
+                int down = choice(graphics, at, bx, y, piece.shape() == s, next, mouseX, mouseY, "lights.shape." + s);
+                PanelArt.bulb(graphics, bx + 6, y + 4 + down, s, PanelArt.rgb(piece.colors(), s), 0.75F);
+            }
+            y += BUTTON_H + GAP;
+        }
+        if (kind.modes > 1) {
+            caption(graphics, "glow", x, y, caption);
+            y += caption;
+            for (int m = 0; m < kind.modes; m++) {
+                int bx = x + m * PITCH;
+                Decor.Piece next = piece.look(piece.style(), piece.shape(), m, piece.amount(), piece.colors());
+                int down = choice(graphics, at, bx, y, piece.mode() == m, next, mouseX, mouseY, "lights.mode." + m);
+                for (int i = 0; i < 3; i++) {
+                    float on = DecorDraw.brightness(m, i, time);
+                    PanelArt.bit(graphics, Decor.Kind.LIGHTS, bx + 1 + i * 6, y + 5 + i % 2 * 3 + down, PanelArt.rgb(piece.colors(), i),
+                            0.25F + 0.95F * on);
+                }
+            }
+            y += BUTTON_H + GAP;
+        }
+        caption(graphics, "amount", x, y, caption);
+        y += caption;
+        for (int a = 1; a <= 3; a++) {
+            int bx = x + (a - 1) * PITCH;
+            Decor.Piece next = piece.look(piece.style(), piece.shape(), piece.mode(), a, piece.colors());
+            int down = choice(graphics, at, bx, y, piece.amount() == a, next, mouseX, mouseY, "amount." + a);
+            for (int i = 0; i < a; i++) {
+                // One in the middle, two side by side, three in a pyramid.
+                int px = bx + 7 + (a == 1 ? 0 : a == 2 ? i * 6 - 3 : i == 0 ? 0 : i * 6 - 9);
+                int py = y + 6 + (a == 3 ? i == 0 ? -3 : 3 : 0);
+                PanelArt.bit(graphics, kind, px, py + down, PanelArt.rgb(piece.colors(), i), 1.0F);
+            }
+        }
+        y += BUTTON_H + GAP;
+        int firBottom = y - GAP;
+        if (lines > 0) {
+            caption(graphics, "colours", x, y, caption);
+            y += caption;
+            drawColours(graphics, at, piece, x, y, columns, 16, mouseX, mouseY);
+        }
+        int fx = x + w - BAND_W + 2;
+        Component where = Component.translatable("deck_the_fir.decor.row.where");
+        caption(graphics, "where", Math.min(fx, x + w - Minecraft.getInstance().font.width(where)), top, caption);
+        drawBand(graphics, at, piece, fx, top + caption, wide ? firBottom : floor, mouseX, mouseY,
+                tierCount(at));
+        drawTakeOff(graphics, at, piece, x + w, y1 - BUTTON_H, mouseX, mouseY);
+    }
+
+    /** The name of a row of buttons, where there is room for it. */
+    private static void caption(GuiGraphicsExtractor graphics, String key, int x, int y, int room) {
+        if (room > 0) {
+            graphics.text(Minecraft.getInstance().font, Component.translatable("deck_the_fir.decor.row." + key), x, y, 0xFFC9D8B4, true);
         }
     }
 
-    private static int editorHeight(Decor.Kind kind) {
-        int rows = (kind.styles > 1 ? CHIP_H + 2 : 0) + (kind.shapes > 1 ? CHIP_H + 2 : 0) + (kind.modes > 1 ? CHIP_H + 2 : 0) + CHIP_H + 3
-                + (kind.coloured() ? 2 * (SWATCH + 2) : 0);
-        return Math.max(58, rows + 6);
+    /** One of a row of choices: what the decoration would become; returns how far it is pressed in. */
+    private int choice(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, int x, int y, boolean now, Decor.Piece next, int mouseX, int mouseY,
+            String key) {
+        return button(graphics, x, y, BUTTON_W, BUTTON_H, now, true, mouseX, mouseY, now ? null : () -> change(at, next),
+                Component.translatable("deck_the_fir.decor." + key));
     }
 
-    /** A hit kept only where the list shows. */
-    private void listHit(int x0, int y0, int x1, int y1, Runnable action, Component name) {
-        int top = Math.max(y0, listTop);
-        int bottom = Math.min(y1, listBottom);
-        if (bottom > top) {
-            hits.add(new Hit(x0, top, x1, bottom, action, name));
+    /** None of the kind on the tree yet: one big button that hangs the first. */
+    private void drawEmpty(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, Decor.Kind kind, int x, int y0, int w, int y1, int mouseX, int mouseY) {
+        boolean can = at.decor().canAdd(kind);
+        int bw = 96;
+        int bh = 72;
+        int bx = x + (w - bw) / 2;
+        int by = y0 + (y1 - BUTTON_H - y0 - bh) / 2;
+        int down = button(graphics, bx, by, bw, bh, false, can, mouseX, mouseY, can ? () -> add(at, kind) : null,
+                Component.translatable(can ? "deck_the_fir.decor.add." + kind.id : "deck_the_fir.decor.add.full"));
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(bx + bw / 2.0F - 24.0F, by + 5.0F + down);
+        graphics.pose().scale(3.0F, 3.0F);
+        PanelArt.tint(1.0F, 1.0F, 1.0F, can ? 1.0F : 0.35F);
+        PanelArt.sprite(graphics, PanelArt.ICONS, 0, 0, page * 16, 0, 16, 16);
+        PanelArt.tint(1.0F, 1.0F, 1.0F, 1.0F);
+        graphics.pose().popMatrix();
+        Font font = Minecraft.getInstance().font;
+        Component hang = Component.translatable("deck_the_fir.decor.hang");
+        graphics.text(font, hang, bx + (bw - font.width(hang)) / 2, by + bh - 14 + down, can ? CREAM : 0xFF6E6250, true);
+        if (can) {
+            art.twinkle(graphics, bx + 8, by + 8, 0.0F);
+            art.twinkle(graphics, bx + bw - 16, by + 34, 0.7F);
         }
+    }
+
+    /** What of the kind the tree wears: a button each, the chosen one framed in gold, and a plus at the end for one more. */
+    private void drawWorn(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, Decor.Kind kind, Decor.Piece piece, int x, int y, int mouseX,
+            int mouseY, float time) {
+        List<Decor.Piece> worn = at.decor().pieces().stream().filter(p -> p.kind() == kind).toList();
+        first = Mth.clamp(first, 0, Math.max(0, worn.size() - SHOWN));
+        int bx = x;
+        for (int i = first; i < Math.min(worn.size(), first + SHOWN); i++) {
+            Decor.Piece each = worn.get(i);
+            boolean here = each.id() == piece.id();
+            if (over(mouseX, mouseY, bx, y, bx + PITCH, y + BUTTON_H)) {
+                pointed = each.id();
+            }
+            MutableComponent name = Component.translatable("deck_the_fir.decor." + kind.id);
+            if (kind.styles > 1) {
+                name.append(": ").append(Component.translatable("deck_the_fir.decor." + kind.id + ".style." + each.style()));
+            }
+            int down = button(graphics, bx, y, PITCH, BUTTON_H, here, true, mouseX, mouseY, here ? null : () -> {
+                chosen = each.id();
+                click(1.15F);
+            }, name);
+            for (int b = 0; b < 3; b++) {
+                float on = kind == Decor.Kind.LIGHTS ? 0.5F + 0.6F * DecorDraw.brightness(each.mode(), b, time) : 1.0F;
+                PanelArt.bit(graphics, kind, bx + 1 + b * 6, y + 5 + b % 2 * 3 + down, PanelArt.rgb(each.colors(), b), on);
+            }
+            bx += PITCH + 2;
+        }
+        if (kind.single()) {
+            return;
+        }
+        // More of them than the row shows: an arrow where they go on.
+        if (first > 0) {
+            PanelArt.sprite(graphics, PanelArt.ICONS, x - 6, y + 5, 16, 17, 5, 9);
+        }
+        if (first + SHOWN < worn.size()) {
+            PanelArt.sprite(graphics, PanelArt.ICONS, bx - 3, y + 5, 24, 17, 5, 9);
+        }
+        boolean can = at.decor().canAdd(kind);
+        int down = button(graphics, bx, y, PITCH, BUTTON_H, false, can, mouseX, mouseY, can ? () -> {
+            add(at, kind);
+            first = Integer.MAX_VALUE - SHOWN;
+        } : null, Component.translatable(can ? "deck_the_fir.decor.add." + kind.id : "deck_the_fir.decor.add.full"));
+        PanelArt.tint(1.0F, 1.0F, 1.0F, can ? 1.0F : 0.3F);
+        PanelArt.sprite(graphics, PanelArt.ICONS, bx + 2, y + 1 + down, 0, 16, 16, 16);
+        PanelArt.tint(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /** Takes the chosen decoration off, in the box's bottom right corner, up to {@code right}. */
+    private void drawTakeOff(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, Decor.Piece piece, int right, int y, int mouseX, int mouseY) {
+        Font font = Minecraft.getInstance().font;
+        Component name = Component.translatable("deck_the_fir.decor.take_off");
+        int w = font.width(name) + 25;
+        int x = right - w;
+        if (over(mouseX, mouseY, x, y, right, y + BUTTON_H)) {
+            pointed = piece.id();
+        }
+        int down = button(graphics, x, y, w, BUTTON_H, false, true, mouseX, mouseY, () -> takeOff(at, piece), null);
+        PanelArt.sprite(graphics, PanelArt.ICONS, x + 2, y + 1 + down, 112, 0, 16, 16);
+        graphics.text(font, name, x + 19, y + 5 + down, CREAM, true);
+    }
+
+    /**
+     * A button with what it does; under the cursor it lights up, pressed it sinks for a moment. Returns how far (pixels) it is
+     * pressed in now, for what is drawn on it. A chosen one, or one that is off, has no action.
+     */
+    private int button(GuiGraphicsExtractor graphics, int x, int y, int w, int h, boolean now, boolean can, int mouseX, int mouseY, Runnable action,
+            Component name) {
+        boolean over = over(mouseX, mouseY, x, y, x + w, y + h);
+        boolean pressed = pressX >= x && pressX < x + w && pressY >= y && pressY < y + h
+                && System.nanoTime() - pressedAt < PRESS_SECONDS * 1.0E9F;
+        int state = now ? PanelArt.CHOSEN : !can ? PanelArt.OFF : over && !pressed ? PanelArt.HOVER : PanelArt.NORMAL;
+        int down = pressed ? 1 : 0;
+        PanelArt.button(graphics, x, y + down, w, h - down, state);
+        hits.add(new Hit(x, y, x + w, y + h, action, name));
+        return down;
     }
 
     private static boolean over(int mouseX, int mouseY, int x0, int y0, int x1, int y1) {
         return mouseX >= x0 && mouseX < x1 && mouseY >= y0 && mouseY < y1;
     }
 
-    /** One decoration's row, and its settings under it when it is open; returns where the next row starts. */
-    private int drawRow(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, Decor.Piece piece, int x, int y, int w, int mouseX, int mouseY,
-            float time, int tiers) {
-        Decor.Kind kind = piece.kind();
-        boolean wide = piece.id() == expanded;
-        boolean inList = mouseY >= listTop && mouseY < listBottom;
-        boolean over = inList && over(mouseX, mouseY, x, y, x + w, y + ROW);
-        if (over) {
-            pointed = piece.id();
-        }
-        graphics.fill(x, y, x + w, y + ROW, wide ? 0x3AFFFFFF : over ? 0x26FFFFFF : 0x14FFFFFF);
-        if (wide) {
-            graphics.fill(x, y, x + 1, y + ROW, GOLD);
-        }
-        kindPicture(graphics, kind, piece, x + 4, y + 1, 40, 16, time, 1.0F);
-        // A little fir: how it is laid, drawn only over the tiers it covers.
-        styleIcon(graphics, kind, piece.style(), x + 50, y + 3, piece, time, piece.from(), piece.to());
-        Component name = Component.translatable("deck_the_fir.decor." + kind.id);
-        if (kind.styles > 1) {
-            name = name.copy().append(": ").append(Component.translatable("deck_the_fir.decor." + kind.id + ".style." + piece.style()));
-        }
-        listHit(x, y, x + w - 14, y + ROW, () -> {
-            expanded = wide ? 0 : piece.id();
-            click(wide ? 1.0F : 1.15F);
-        }, name);
-        // Take it off: a small cross.
-        int bx = x + w - 13;
-        int by = y + 4;
-        boolean overX = inList && over(mouseX, mouseY, bx - 1, by - 2, bx + 11, by + 12);
-        graphics.fill(bx, by, bx + 10, by + 10, overX ? 0xFF8E1C23 : 0xFF3A1A1C);
-        int cross = overX ? 0xFFFFF0E0 : 0xFFC8A0A0;
-        for (int i = 0; i < 6; i++) {
-            graphics.fill(bx + 2 + i, by + 2 + i, bx + 3 + i, by + 3 + i, cross);
-            graphics.fill(bx + 7 - i, by + 2 + i, bx + 8 - i, by + 3 + i, cross);
-        }
-        listHit(bx - 1, by - 2, bx + 11, by + 12, () -> takeOff(at, piece), Component.translatable("deck_the_fir.decor.take_off"));
-        y += ROW;
-        if (!wide) {
-            return y;
-        }
-        int top = y;
-        int bottom = y + editorHeight(kind);
-        graphics.fill(x, top, x + w, bottom, 0x22FFFFFF);
-        graphics.fill(x, top, x + 1, bottom, GOLD);
-        y += 4;
-        int cx = x + 4;
-        if (kind.styles > 1) {
-            int row = y;
-            for (int s = 0; s < kind.styles; s++) {
-                int style = s;
-                chip(graphics, cx + s * 22, row, 20, CHIP_H, piece.style() == s, mouseX, mouseY,
-                        () -> styleIcon(graphics, kind, style, cx + style * 22 + 2, row + 1, piece, time, 0, Decor.WHOLE),
-                        () -> change(at, piece.look(style, piece.shape(), piece.mode(), piece.amount(), piece.colors())),
-                        Component.translatable("deck_the_fir.decor." + kind.id + ".style." + s));
-            }
-            y += CHIP_H + 2;
-        }
-        if (kind.shapes > 1) {
-            int row = y;
-            for (int s = 0; s < kind.shapes; s++) {
-                int shape = s;
-                int rgb = Decor.PALETTE[piece.colors()[0]];
-                chip(graphics, cx + s * 22, row, 20, CHIP_H, piece.shape() == s, mouseX, mouseY,
-                        () -> bulb(graphics, cx + shape * 22 + 10, row + 7, shape, 0xFF000000 | rgb),
-                        () -> change(at, piece.look(piece.style(), shape, piece.mode(), piece.amount(), piece.colors())),
-                        Component.translatable("deck_the_fir.decor.lights.shape." + s));
-            }
-            y += CHIP_H + 2;
-        }
-        if (kind.modes > 1) {
-            int row = y;
-            for (int m = 0; m < kind.modes; m++) {
-                int mode = m;
-                chip(graphics, cx + m * 17, row, 16, CHIP_H, piece.mode() == m, mouseX, mouseY,
-                        () -> modeIcon(graphics, cx + mode * 17, row + 7, mode, piece, time),
-                        () -> change(at, piece.look(piece.style(), piece.shape(), mode, piece.amount(), piece.colors())),
-                        Component.translatable("deck_the_fir.decor.lights.mode." + m));
-            }
-            y += CHIP_H + 2;
-        }
-        int amountRow = y;
-        for (int a = 1; a <= 3; a++) {
-            int amount = a;
-            chip(graphics, cx + (a - 1) * 22, amountRow, 20, CHIP_H, piece.amount() == a, mouseX, mouseY,
-                    () -> amountIcon(graphics, kind, amount, cx + (amount - 1) * 22 + 1, amountRow + 1, piece),
-                    () -> change(at, piece.look(piece.style(), piece.shape(), piece.mode(), amount, piece.colors())),
-                    Component.translatable("deck_the_fir.decor.amount." + a));
-        }
-        y += CHIP_H + 3;
-        if (kind.coloured()) {
-            drawColours(graphics, at, piece, cx, y, mouseX, mouseY);
-        }
-        drawBand(graphics, at, piece, x + w - BAND_W - 3, top + 3, bottom - 3, mouseX, mouseY, tiers);
-        return bottom;
-    }
-
-    /** The palette: chosen colours ringed in gold; a click adds a colour (the fourth is the most) or takes it out. */
-    private void drawColours(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, Decor.Piece piece, int x, int y, int mouseX, int mouseY) {
-        int columns = 8;
+    /** The palette as baubles: the chosen ones ringed in gold; a click adds a colour (four at most) or takes it out. */
+    private void drawColours(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, Decor.Piece piece, int x, int y, int columns, int pitch,
+            int mouseX, int mouseY) {
         for (int i = 0; i < Decor.PALETTE.length; i++) {
             int colour = i;
-            int sx = x + (i % columns) * (SWATCH + 2);
-            int sy = y + (i / columns) * (SWATCH + 2);
-            int place = indexOf(piece.colors(), i);
-            boolean over = over(mouseX, mouseY, sx - 1, sy - 1, sx + SWATCH + 1, sy + SWATCH + 1);
-            if (place >= 0) {
-                graphics.fill(sx - 1, sy - 1, sx + SWATCH + 1, sy + SWATCH + 1, GOLD);
-            } else if (over) {
-                graphics.fill(sx - 1, sy - 1, sx + SWATCH + 1, sy + SWATCH + 1, 0xA0FFFFFF);
+            int sx = x + i % columns * pitch;
+            int sy = y + i / columns * SWATCH_Y;
+            boolean worn = indexOf(piece.colors(), i) >= 0;
+            boolean over = over(mouseX, mouseY, sx, sy, sx + 13, sy + SWATCH_Y);
+            int lift = over && !worn ? -1 : 0;
+            PanelArt.tinted(graphics, PanelArt.ICONS, sx, sy + lift, 0, 33, 13, 13, Decor.PALETTE[i], over || worn ? 1.15F : 0.95F, 1.0F);
+            PanelArt.sprite(graphics, PanelArt.ICONS, sx, sy - 1 + lift, 16, 32, 13, 2);
+            if (worn) {
+                PanelArt.sprite(graphics, PanelArt.ICONS, sx, sy, 32, 33, 13, 13);
             }
-            graphics.fill(sx, sy, sx + SWATCH, sy + SWATCH, 0xFF000000 | Decor.PALETTE[i]);
-            graphics.fill(sx, sy, sx + SWATCH, sy + 2, 0x30FFFFFF);
-            graphics.fill(sx, sy + SWATCH - 2, sx + SWATCH, sy + SWATCH, 0x30000000);
-            if (place >= 0 && piece.colors().length > 1) {
-                // Which in the row it is: as many dots as its place.
-                for (int d = 0; d <= place; d++) {
-                    graphics.fill(sx + 1 + d * 2, sy + SWATCH - 3, sx + 2 + d * 2, sy + SWATCH - 2, 0xFF101010);
-                }
-            }
-            listHit(sx - 1, sy - 1, sx + SWATCH + 1, sy + SWATCH + 1, () -> pick(at, piece, colour),
-                    Component.translatable("deck_the_fir.colour." + colour));
+            hits.add(new Hit(sx, sy, sx + 13, sy + SWATCH_Y, () -> pick(at, piece, colour), Component.translatable("deck_the_fir.colour." + colour)));
         }
     }
 
@@ -643,13 +772,6 @@ final class DecorPanel implements ScreenOverlay {
         return (int) at.model().limbs().stream().mapToInt(FirModel.Limb::tier).distinct().count();
     }
 
-    /** The screen height of tier {@code i} (0 the lowest) on the little fir from {@code y0} (its star) to {@code y1}. */
-    private static int tierY(int i, int tiers, int y0, int y1) {
-        int top = y0 + 8;
-        int bottom = y1 - 3;
-        return tiers <= 1 ? bottom : bottom - i * (bottom - top) / (tiers - 1);
-    }
-
     private static int lowTier(Decor.Piece piece, int tiers) {
         for (int i = 0; i < tiers; i++) {
             if (Decor.tierShare(i, tiers) >= piece.from()) {
@@ -666,56 +788,6 @@ final class DecorPanel implements ScreenOverlay {
             }
         }
         return 0;
-    }
-
-    /**
-     * A little fir of the tree's own tiers, the ones the decoration covers lit and dotted in its colours, a gold bracket beside
-     * them. A press moves the nearer end of the band to the tier under the cursor, and a drag goes on moving it; the star on
-     * top takes the whole tree again.
-     */
-    private void drawBand(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, Decor.Piece piece, int x, int y0, int y1, int mouseX, int mouseY,
-            int tiers) {
-        int cx = x + BAND_W / 2 + 2;
-        int low = Math.min(lowTier(piece, tiers), highTier(piece, tiers));
-        int high = Math.max(lowTier(piece, tiers), highTier(piece, tiers));
-        boolean over = over(mouseX, mouseY, x, y0, x + BAND_W, y1) && mouseY >= listTop && mouseY < listBottom;
-        graphics.fill(x, y0, x + BAND_W, y1, over || bandPiece == piece.id() ? 0x30FFFFFF : 0x18FFFFFF);
-        graphics.fill(cx, tierY(0, tiers, y0, y1) - 1, cx + 1, y1, 0xFF5A3A22);
-        for (int i = 0; i < tiers; i++) {
-            int ty = tierY(i, tiers, y0, y1);
-            int half = 2 + (BAND_W / 2 - 4) * (tiers - 1 - i) / Math.max(1, tiers - 1);
-            boolean in = i >= low && i <= high;
-            graphics.fill(cx - half, ty, cx + half + 1, ty + 2, in ? NEEDLES : 0xFF1A2A20);
-            if (in) {
-                graphics.fill(cx - half, ty, cx + half + 1, ty + 1, 0xFF3F8A4C);
-                int[] colours = piece.colors();
-                int dot = piece.kind() == Decor.Kind.SNOW ? SNOW : 0xFF000000 | Decor.PALETTE[colours[i % colours.length]];
-                graphics.fill(cx - half, ty + 1, cx - half + 1, ty + 2, dot);
-                graphics.fill(cx + half, ty + 1, cx + half + 1, ty + 2, dot);
-                graphics.fill(cx, ty + 1, cx + 1, ty + 2, dot);
-            }
-        }
-        // The bracket of the band, beside the tiers.
-        int top = tierY(high, tiers, y0, y1) - 1;
-        int bottom = tierY(low, tiers, y0, y1) + 3;
-        graphics.fill(x + 1, top, x + 2, bottom, GOLD);
-        graphics.fill(x + 1, top, x + 4, top + 1, GOLD);
-        graphics.fill(x + 1, bottom - 1, x + 4, bottom, GOLD);
-        // The star: the whole tree.
-        int sy = y0 + 3;
-        boolean whole = piece.whole();
-        boolean overStar = over(mouseX, mouseY, cx - 4, y0, cx + 5, y0 + 7) && mouseY >= listTop;
-        int star = whole ? 0xFFFFE27A : overStar ? GOLD : GOLD_DIM;
-        graphics.fill(cx - 2, sy, cx + 3, sy + 1, star);
-        graphics.fill(cx, sy - 2, cx + 1, sy + 3, star);
-        graphics.fill(cx - 1, sy - 1, cx + 2, sy + 2, star);
-        listHit(cx - 4, y0, cx + 5, y0 + 7, () -> {
-            if (!whole) {
-                change(at, piece.band(0, Decor.WHOLE));
-            }
-        }, Component.translatable("deck_the_fir.decor.whole"));
-        listHit(x, y0 + 7, x + BAND_W, y1, () -> pressBand(at, piece, mouseY, tiers, y0, y1),
-                Component.translatable("deck_the_fir.decor.where"));
     }
 
     private int nearestTier(int mouseY, int tiers, int y0, int y1) {
@@ -776,323 +848,86 @@ final class DecorPanel implements ScreenOverlay {
         }
     }
 
-    // --- Buttons and names ------------------------------------------------------------------------------------------------
+    /** The screen height of tier {@code i} (0 the lowest) on the fir from {@code y0} (its star) to {@code y1}. */
+    private static int tierY(int i, int tiers, int y0, int y1) {
+        int top = y0 + 13;
+        int bottom = y1 - 9;
+        return tiers <= 1 ? bottom : bottom - i * (bottom - top) / (tiers - 1);
+    }
 
-    /** A button in the opened decoration: gold-edged when chosen, lit under the cursor. */
-    private void chip(GuiGraphicsExtractor graphics, int x, int y, int w, int h, boolean chosen, int mouseX, int mouseY, Runnable icon,
-            Runnable action, Component name) {
-        boolean over = over(mouseX, mouseY, x, y, x + w, y + h) && mouseY >= listTop && mouseY < listBottom;
-        if (chosen) {
-            graphics.fill(x - 1, y - 1, x + w + 1, y + h + 1, GOLD);
+    /**
+     * A fir of the tree's own tiers, the ones the decoration covers green and dotted in its colours, the others dark; two gold
+     * pointers at the ends of the band. A press moves the nearer end to the tier under the cursor, and a drag goes on moving
+     * it; the star on top takes the whole tree again.
+     */
+    private void drawBand(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, Decor.Piece piece, int x, int y0, int y1, int mouseX, int mouseY,
+            int tiers) {
+        int cx = x + BAND_W / 2 + 2;
+        int low = Math.min(lowTier(piece, tiers), highTier(piece, tiers));
+        int high = Math.max(lowTier(piece, tiers), highTier(piece, tiers));
+        if (over(mouseX, mouseY, x - 4, y0, x + BAND_W, y1)) {
+            pointed = piece.id();
         }
-        graphics.fill(x, y, x + w, y + h, chosen ? 0xFF24402C : over ? 0xFF223328 : 0xFF17261D);
-        icon.run();
-        listHit(x, y, x + w, y + h, chosen ? null : action, name);
+        graphics.fill(cx - 1, tierY(0, tiers, y0, y1) + 3, cx + 2, y1, 0xFF54331D);
+        graphics.fill(cx - 1, tierY(0, tiers, y0, y1) + 3, cx, y1, 0xFF8D5C35);
+        // The tiers from the lowest up, each lying over the one below.
+        int step = tiers <= 1 ? 12 : Math.max(6, tierY(0, tiers, y0, y1) - tierY(1, tiers, y0, y1));
+        int boughs = Math.max(1, step / 3);
+        for (int i = 0; i < tiers; i++) {
+            int ty = tierY(i, tiers, y0, y1) - 4;
+            int half = 5 + (BAND_W / 2 - 7) * (tiers - 1 - i) / Math.max(1, tiers - 1);
+            boolean in = i >= low && i <= high;
+            float bright = in ? 1.0F : 0.4F;
+            PanelArt.tint(bright, bright, in ? 1.0F : 0.5F, 1.0F);
+            // A tier is a few boughs, each shorter than the one under it; the sprite's two ends are cut off at the trunk.
+            for (int b = 0; b < boughs; b++) {
+                int reach = Math.max(4, half - half * b * 2 / (boughs * 5));
+                int by = ty - b * step / boughs;
+                if (by < y0 + 7) {
+                    break;
+                }
+                PanelArt.sprite(graphics, PanelArt.TRIM, cx - reach, by, 64, 20, reach, 10);
+                PanelArt.sprite(graphics, PanelArt.TRIM, cx, by, 96 - reach, 20, reach, 10);
+            }
+            PanelArt.tint(1.0F, 1.0F, 1.0F, 1.0F);
+            if (in) {
+                for (int d = -1; d <= 1; d++) {
+                    int dot = piece.kind() == Decor.Kind.SNOW ? SNOW : 0xFF000000 | PanelArt.rgb(piece.colors(), i + d + 1);
+                    int dx = cx - 1 + d * (half * 2 / 3);
+                    int dy = ty + (d == 0 ? 5 : 6);
+                    graphics.fill(dx, dy, dx + 2, dy + 2, dot);
+                }
+            }
+        }
+        // The band between its two pointers.
+        int top = tierY(high, tiers, y0, y1);
+        int bottom = tierY(low, tiers, y0, y1);
+        graphics.fill(x, top, x + 1, bottom + 1, GOLD_DIM);
+        PanelArt.sprite(graphics, PanelArt.ICONS, x - 4, bottom - 3, 32, 17, 8, 7);
+        PanelArt.sprite(graphics, PanelArt.ICONS, x - 4, top - 3, 32, 17, 8, 7);
+        boolean whole = piece.whole();
+        boolean overStar = over(mouseX, mouseY, cx - 6, y0, cx + 6, y0 + 10);
+        float bright = whole ? 1.0F : overStar ? 0.85F : 0.45F;
+        PanelArt.tint(bright, bright, bright, 1.0F);
+        PanelArt.sprite(graphics, PanelArt.ICONS, cx - 4, y0, 112, 16, 9, 9);
+        PanelArt.tint(1.0F, 1.0F, 1.0F, 1.0F);
+        hits.add(new Hit(cx - 6, y0, cx + 6, y0 + 10, whole ? null : () -> change(at, piece.band(0, Decor.WHOLE)),
+                Component.translatable("deck_the_fir.decor.whole")));
+        hits.add(new Hit(x - 4, y0 + 10, x + BAND_W, y1, () -> pressBand(at, piece, mouseY, tiers, y0, y1),
+                Component.translatable("deck_the_fir.decor.where")));
     }
 
-    /** The ribbon that opens and shuts the panel, on its left edge, or at the screen's edge while it is shut. */
-    private void drawHandle(GuiGraphicsExtractor graphics, int left, int height, int mouseX, int mouseY, FirTreeBlockEntity at) {
-        int y0 = height / 2 - HANDLE_H / 2;
-        boolean over = mouseX >= left - HANDLE_W - 2 && mouseX < left && mouseY >= y0 && mouseY < y0 + HANDLE_H;
-        int x1 = left;
-        int x0 = left - HANDLE_W - (over ? 2 : 0);
-        graphics.fill(x0, y0, x1, y0 + HANDLE_H, RIBBON);
-        graphics.fill(x0, y0, x0 + 1, y0 + HANDLE_H, RIBBON_DARK);
-        graphics.fill(x0, y0 + HANDLE_H - 1, x1, y0 + HANDLE_H, RIBBON_DARK);
-        graphics.fill(x0 + 2, y0 + 2, x1 - 2, y0 + 3, over ? GOLD : GOLD_DIM);
-        graphics.fill(x0 + 2, y0 + HANDLE_H - 3, x1 - 2, y0 + HANDLE_H - 2, over ? GOLD : GOLD_DIM);
-        // A bauble on the ribbon: the box of the tree's finery; a bare tree's box glints now and then, inviting a look.
-        int cx = (x0 + x1) / 2;
-        int cy = y0 + HANDLE_H / 2;
-        graphics.fill(cx - 1, cy - 6, cx + 1, cy - 4, GOLD);
-        boolean glint = !open && at.decor().isBare() && (System.currentTimeMillis() / 300L) % 8L == 0L;
-        ball(graphics, cx, cy, 4, over || glint ? 0xFFF2D27A : GOLD);
-        hits.add(new Hit(x0, y0, x1, y0 + HANDLE_H, this::toggle,
-                Component.translatable(open ? "deck_the_fir.decor.close" : "deck_the_fir.decor.open")));
-    }
-
-    private void drawName(GuiGraphicsExtractor graphics, Component name, int right, int mouseY) {
+    /** The name of what is under the cursor, beside it. */
+    private static void drawName(GuiGraphicsExtractor graphics, Component name, int mouseX, int mouseY) {
         Font font = Minecraft.getInstance().font;
-        int w = font.width(name) + 8;
-        int x = Math.max(2, right - w - 4);
-        int y = Math.max(2, mouseY - 6);
+        int w = font.width(name) + 10;
+        int x = Math.max(2, mouseX - w - 6);
+        int y = Math.max(2, mouseY - 7);
         graphics.nextStratum();
-        graphics.fill(x, y, x + w, y + 13, 0xF0101A14);
-        graphics.fill(x, y, x + w, y + 1, GOLD_DIM);
-        graphics.fill(x, y + 12, x + w, y + 13, GOLD_DIM);
-        graphics.text(font, name, x + 4, y + 3, 0xFFF4EAD0, false);
-    }
-
-    // --- Pictures ---------------------------------------------------------------------------------------------------------
-
-    private static int dim(int argb, float share) {
-        int r = (int) ((argb >> 16 & 0xFF) * share);
-        int g = (int) ((argb >> 8 & 0xFF) * share);
-        int b = (int) ((argb & 0xFF) * share);
-        return (argb & 0xFF000000) | r << 16 | g << 8 | b;
-    }
-
-    private static int blend(int from, int to, float share) {
-        int r = (int) ((from >> 16 & 0xFF) + ((to >> 16 & 0xFF) - (from >> 16 & 0xFF)) * share);
-        int g = (int) ((from >> 8 & 0xFF) + ((to >> 8 & 0xFF) - (from >> 8 & 0xFF)) * share);
-        int b = (int) ((from & 0xFF) + ((to & 0xFF) - (from & 0xFF)) * share);
-        return 0xFF000000 | r << 16 | g << 8 | b;
-    }
-
-    private static int colour(Decor.Piece piece, int i, float share) {
-        int[] colours = piece.colors();
-        return dim(0xFF000000 | Decor.PALETTE[colours[Math.floorMod(i, colours.length)]], share);
-    }
-
-    private static void ball(GuiGraphicsExtractor graphics, int cx, int cy, int r, int argb) {
-        for (int dy = -r; dy <= r; dy++) {
-            int half = (int) Math.round(Math.sqrt(r * r - dy * dy + 0.5));
-            graphics.fill(cx - half, cy + dy, cx + half, cy + dy + 1, argb);
-        }
-        graphics.fill(cx - r / 2 - 1, cy - r / 2 - 1, cx - r / 2 + 1, cy - r / 2, 0x90FFFFFF);
-    }
-
-    private static void bulb(GuiGraphicsExtractor graphics, int cx, int cy, int shape, int argb) {
-        switch (shape) {
-            case Decor.CONE -> {
-                graphics.fill(cx - 2, cy - 3, cx + 2, cy, argb);
-                graphics.fill(cx - 1, cy, cx + 1, cy + 3, argb);
-                graphics.fill(cx - 1, cy - 5, cx + 1, cy - 3, 0xFF2A3A2A);
-            }
-            case Decor.TINY -> {
-                graphics.fill(cx - 5, cy, cx - 4, cy + 1, argb);
-                graphics.fill(cx, cy - 2, cx + 1, cy - 1, argb);
-                graphics.fill(cx + 4, cy + 1, cx + 5, cy + 2, argb);
-            }
-            default -> {
-                ball(graphics, cx, cy + 1, 3, argb);
-                graphics.fill(cx - 1, cy - 4, cx + 1, cy - 2, 0xFF2A3A2A);
-            }
-        }
-    }
-
-    /** A little fir, the canvas of the style pictures; rows outside {@code r0..r1} drawn darker. */
-    private static void fir(GuiGraphicsExtractor graphics, int x, int y, int w, int h, float share, int r0, int r1) {
-        int cx = x + w / 2;
-        for (int r = 0; r < h; r++) {
-            int half = Math.max(1, (r + 1) * w / (2 * h));
-            float lit = r >= r0 && r <= r1 ? share : share * 0.45F;
-            graphics.fill(cx - half, y + r, cx + half, y + r + 1, dim(r % 3 == 2 ? NEEDLES_DARK : NEEDLES, lit));
-        }
-    }
-
-    /** The kind in a small button: its own thing in its own colours. */
-    private static void kindIcon(GuiGraphicsExtractor graphics, Decor.Kind kind, Decor.Piece piece, int x, int y, float time, float share) {
-        switch (kind) {
-            case LIGHTS -> {
-                for (int i = 0; i < 13; i++) {
-                    int sag = (int) Math.round(Math.sin(i / 12.0 * Math.PI) * 3);
-                    graphics.fill(x + 1 + i, y + 2 + sag, x + 2 + i, y + 3 + sag, dim(0xFF2C4A2A, share));
-                }
-                for (int i = 0; i < 3; i++) {
-                    int bx = x + 3 + i * 5;
-                    int sag = (int) Math.round(Math.sin((bx - x - 1) / 12.0 * Math.PI) * 3);
-                    float on = DecorDraw.brightness(piece.mode(), i, time);
-                    ball(graphics, bx, y + 6 + sag, 2, colour(piece, i, share * (0.5F + 0.5F * on)));
-                }
-            }
-            case GARLAND -> {
-                for (int i = 0; i < 14; i++) {
-                    int wave = (int) Math.round(Math.sin(i / 2.5) * 2);
-                    float glint = 0.75F + 0.25F * (float) Math.sin(time * 3 + i * 0.9);
-                    graphics.fill(x + 1 + i, y + 5 + wave, x + 2 + i, y + 8 + wave, colour(piece, i / 4, share * glint));
-                }
-            }
-            case BEADS -> {
-                for (int i = 0; i < 5; i++) {
-                    int bx = x + 1 + i * 3;
-                    int sag = (int) Math.round(Math.sin(i / 4.0 * Math.PI) * 4);
-                    graphics.fill(bx, y + 3 + sag, bx + 2, y + 5 + sag, colour(piece, i, share));
-                }
-            }
-            case RAIN -> {
-                graphics.fill(x + 1, y + 1, x + 15, y + 3, dim(NEEDLES, share));
-                for (int i = 0; i < 6; i++) {
-                    float glint = 0.7F + 0.3F * (float) Math.sin(time * 4 + i * 1.7);
-                    graphics.fill(x + 2 + i * 2, y + 3, x + 3 + i * 2, y + 9 + i % 2 * 2, colour(piece, i, share * glint));
-                }
-            }
-            case SNOW -> {
-                fir(graphics, x + 2, y, 12, 12, share, 0, 12);
-                for (int r : new int[] {3, 6, 9}) {
-                    int half = Math.max(1, (r + 1) * 12 / 24);
-                    graphics.fill(x + 8 - half, y + r, x + 8 + half, y + r + 1, dim(SNOW, share));
-                }
-            }
-        }
-    }
-
-    /** The kind's picture in its own colours, as on the tree. */
-    private static void kindPicture(GuiGraphicsExtractor graphics, Decor.Kind kind, Decor.Piece layer, int x, int y, int w, int h, float time,
-            float share) {
-        switch (kind) {
-            case LIGHTS -> {
-                for (int i = 0; i < w; i++) {
-                    int sag = (int) Math.round(Math.sin((i % 13) / 13.0 * Math.PI) * 3);
-                    graphics.fill(x + i, y + 4 + sag, x + i + 1, y + 5 + sag, dim(0xFF2C4A2A, share));
-                }
-                for (int i = 0; i < 6; i++) {
-                    int bx = x + 3 + i * 7;
-                    int sag = (int) Math.round(Math.sin(((bx - x) % 13) / 13.0 * Math.PI) * 3);
-                    float on = DecorDraw.brightness(layer.mode(), i, time);
-                    bulb(graphics, bx, y + 9 + sag, layer.shape(), colour(layer, i, share * (0.45F + 0.55F * on)));
-                }
-            }
-            case GARLAND -> {
-                for (int i = 0; i < w; i++) {
-                    int wave = (int) Math.round(Math.sin(i / 6.0) * 3);
-                    int thick = 1 + layer.amount();
-                    float glint = 0.75F + 0.25F * (float) Math.sin(time * 3 + i * 0.9);
-                    graphics.fill(x + i, y + 7 + wave - thick / 2, x + i + 1, y + 8 + wave + thick / 2, colour(layer, i / 5, share * glint));
-                }
-            }
-            case BEADS -> {
-                int size = 1 + layer.amount();
-                for (int i = 0; i < 9; i++) {
-                    int bx = x + 2 + i * 4;
-                    int sag = (int) Math.round(Math.sin(i / 8.0 * Math.PI) * 5);
-                    graphics.fill(bx, y + 3 + sag, bx + size, y + 3 + sag + size, colour(layer, i, share));
-                }
-            }
-            case RAIN -> {
-                graphics.fill(x, y + 1, x + w, y + 3, dim(NEEDLES, share));
-                int each = 2 + layer.amount() * 2;
-                for (int i = 0; i < each * 2; i++) {
-                    int sx = x + 2 + i * (w - 4) / (each * 2);
-                    int len = layer.style() == 1 ? 9 + (i * 5) % 5 : 5 + (i * 3) % 3;
-                    float glint = 0.7F + 0.3F * (float) Math.sin(time * 4 + i * 1.7);
-                    graphics.fill(sx, y + 3, sx + 1, y + 3 + len, colour(layer, i, share * glint));
-                }
-            }
-            case SNOW -> {
-                fir(graphics, x + 10, y, 20, 16, share, 0, 16);
-                int lumps = 2 + layer.amount() * 2;
-                for (int i = 0; i < lumps; i++) {
-                    int row = 3 + i * 12 / lumps;
-                    int half = Math.max(1, (row + 1) * 20 / 32);
-                    graphics.fill(x + 20 - half + 1, y + row, x + 20 + half - 1, y + row + 1, dim(SNOW, share));
-                }
-            }
-        }
-    }
-
-    /** How a kind is laid, on a little fir 16 x 12; only the rows of the band {@code from..to} carry it. */
-    private static void styleIcon(GuiGraphicsExtractor graphics, Decor.Kind kind, int style, int x, int y, Decor.Piece layer, float time, int from,
-            int to) {
-        int r0 = 11 - Math.round(to * 11.0F / Decor.WHOLE);
-        int r1 = 11 - Math.round(from * 11.0F / Decor.WHOLE);
-        if (kind == Decor.Kind.RAIN) {
-            fir(graphics, x + 1, y, 16, 12, 1.0F, r0, r1);
-            for (int i = 0; i < 6; i++) {
-                int r = 3 + (i % 3) * 3;
-                if (r < r0 - 1 || r > r1 + 1) {
-                    continue;
-                }
-                int len = style == 1 ? 4 : 2;
-                int half = Math.max(1, (r + 1) * 16 / 24);
-                int sx = x + 9 + (i < 3 ? -half : half - 1);
-                graphics.fill(sx, y + r, sx + 1, y + Math.min(12, r + len), colour(layer, i, 1.0F));
-            }
-            return;
-        }
-        if (kind == Decor.Kind.SNOW) {
-            fir(graphics, x + 1, y, 16, 12, 1.0F, r0, r1);
-            for (int r = 1; r < 12; r += 2) {
-                if (r < r0 || r > r1) {
-                    continue;
-                }
-                int half = Math.max(1, (r + 1) * 16 / 24);
-                graphics.fill(x + 9 - half + 1, y + r, x + 9 + half - 1, y + r + 1, SNOW);
-            }
-            return;
-        }
-        fir(graphics, x + 1, y, 16, 12, 1.0F, r0, r1);
-        int cx = x + 9;
-        switch (style) {
-            case Decor.SPIRAL -> {
-                for (int r = Math.max(2, r0); r <= Math.min(11, r1); r++) {
-                    int half = Math.max(1, (r + 1) * 16 / 24);
-                    int dx = (int) Math.round(Math.sin(r * 1.1) * half);
-                    graphics.fill(cx + dx, y + r, cx + dx + 1, y + r + 1, colour(layer, r, 1.0F));
-                }
-            }
-            case Decor.SWAGS -> {
-                for (int row : new int[] {5, 10}) {
-                    int at = Math.max(r0, Math.min(r1, row));
-                    if (row != at && Math.abs(row - at) > 2) {
-                        continue;
-                    }
-                    int half = Math.max(1, (at + 1) * 16 / 24);
-                    for (int dx = -half; dx < half; dx++) {
-                        int sag = (int) Math.round(Math.sin(((dx + half) % 5) / 5.0 * Math.PI));
-                        graphics.fill(cx + dx, y + at + sag, cx + dx + 1, y + at + sag + 1, colour(layer, dx + at, 1.0F));
-                    }
-                }
-            }
-            case Decor.STRANDS -> {
-                for (int s = -2; s <= 2; s++) {
-                    for (int r = Math.max(1, r0); r <= Math.min(11, r1); r++) {
-                        int dx = s * r * 2 / 7;
-                        graphics.fill(cx + dx, y + r, cx + dx + 1, y + r + 1, colour(layer, s + 2, 1.0F));
-                    }
-                }
-            }
-            default -> {
-                for (int row : new int[] {4, 7, 11}) {
-                    if (row < r0 || row > r1) {
-                        continue;
-                    }
-                    int half = Math.max(1, (row + 1) * 16 / 24);
-                    graphics.fill(cx - half - 1, y + row, cx - half, y + row + 1, colour(layer, row, 1.0F));
-                    graphics.fill(cx + half, y + row, cx + half + 1, y + row + 1, colour(layer, row + 1, 1.0F));
-                }
-            }
-        }
-    }
-
-    /** Four bulbs playing the mode, live. */
-    private static void modeIcon(GuiGraphicsExtractor graphics, int x, int y, int mode, Decor.Piece layer, float time) {
-        for (int i = 0; i < 4; i++) {
-            float on = DecorDraw.brightness(mode, i, time);
-            int argb = colour(layer, i, 0.3F + 0.7F * on);
-            graphics.fill(x + i * 4 + 1, y - 1, x + i * 4 + 3, y + 2, argb);
-            if (on > 0.8F) {
-                graphics.fill(x + i * 4 + 1, y - 2, x + i * 4 + 3, y + 3, dim(argb, 0.8F));
-            }
-        }
-    }
-
-    /** How much: more of the kind's own thing. */
-    private static void amountIcon(GuiGraphicsExtractor graphics, Decor.Kind kind, int amount, int x, int y, Decor.Piece layer) {
-        switch (kind) {
-            case GARLAND -> graphics.fill(x + 1, y + 6 - amount / 2, x + 17, y + 7 + amount / 2 + (amount == 3 ? 1 : 0), colour(layer, 0, 1.0F));
-            case BEADS -> {
-                int size = amount + 1;
-                for (int i = 0; i < 4; i++) {
-                    graphics.fill(x + 1 + i * 4, y + 6 - size / 2, x + 1 + i * 4 + size, y + 6 - size / 2 + size, colour(layer, i, 1.0F));
-                }
-            }
-            case SNOW -> {
-                fir(graphics, x + 1, y, 16, 12, 1.0F, 0, 12);
-                for (int i = 0; i < amount * 2; i++) {
-                    int row = 2 + i * 9 / (amount * 2);
-                    int half = Math.max(1, (row + 1) * 16 / 24);
-                    graphics.fill(x + 9 - half + 1, y + row, x + 9 + half - 1, y + row + 1, SNOW);
-                }
-            }
-            default -> {
-                int count = new int[] {3, 5, 8}[amount - 1];
-                for (int i = 0; i < count; i++) {
-                    int px = x + 1 + (i * 16) / count;
-                    int py = y + 4 + (i % 2) * 4;
-                    graphics.fill(px, py, px + 2, py + 2, colour(layer, i, 1.0F));
-                }
-            }
-        }
+        graphics.fill(x + 1, y, x + w - 1, y + 14, 0xF02A170D);
+        graphics.fill(x, y + 1, x + w, y + 13, 0xF02A170D);
+        graphics.fill(x + 1, y, x + w - 1, y + 1, GOLD_DIM);
+        graphics.fill(x + 1, y + 13, x + w - 1, y + 14, GOLD_DIM);
+        graphics.text(font, name, x + 5, y + 3, CREAM, false);
     }
 }
