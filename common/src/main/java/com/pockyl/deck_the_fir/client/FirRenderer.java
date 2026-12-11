@@ -1,5 +1,6 @@
 package com.pockyl.deck_the_fir.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -9,6 +10,7 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.ItemTransform;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -20,6 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -75,6 +78,16 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
     private static final float BLOCK_SIZE = 0.22F;
     /** Blocks from the camera past which a tree goes without its twigs, fill sprigs, beads and rain. */
     private static final double DETAIL = 48.0;
+    /** Blocks past which a tree's shadow goes without its twigs, fill sprigs and ornaments: they are smaller than a dot of it. */
+    private static final double SHADOW_DETAIL = 32.0;
+    /** Under this many screen pixels to a model pixel the threads, the wires and the cores of the bulbs are too thin to show. */
+    static final float THIN = 1.0F;
+    /**
+     * How far past edge on (the cosine of it) a side must be turned from the eye to be left out: the view bobs and shakes a
+     * little after that is decided.
+     */
+    static final float EDGE_ON = 0.06F;
+    private static final int WHITE = QuadBatch.colour(0xFFFFFF, 1.0F);
     /** Blocks round the tree's middle that its needles, ornaments and glows can reach, for the test against the view. */
     private static final double REACH = 2.6;
 
@@ -116,14 +129,19 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
             return;
         }
         TreeMotion motion = TreeMotion.of(tree);
+        boolean shadow = ShaderPass.shadow();
         double distance = camera.getPosition().distanceToSqr(pos.getX() + 0.5, pos.getY() + 1.5, pos.getZ() + 0.5);
         boolean near = distance < TreeMotion.NEAR * TreeMotion.NEAR;
-        boolean detail = distance < DETAIL * DETAIL;
+        double detailed = shadow ? SHADOW_DETAIL : DETAIL;
+        boolean detail = distance < detailed * detailed;
         motion.close = distance < 24.0 * 24.0;
         Vector3f toCamera = new Vector3f((float) (camera.getPosition().x - pos.getX() - 0.5), 0.0F, (float) (camera.getPosition().z - pos.getZ() - 0.5))
                 .rotateY((float) Math.toRadians(-TreeMotion.turn(tree.getBlockState().getValue(FirTreeBlock.FACING))));
         topperTurn = (float) Math.toDegrees(Math.atan2(toCamera.x, toCamera.z)) + TOPPER_SWAY * (float) Math.sin(motion.time * TOPPER_SWAY_SPEED);
-        motion.update(tree, near);
+        // The shadow map shows the tree as the frame drew it last: it moves on once a frame.
+        if (!shadow || motion.time == 0.0F) {
+            motion.update(tree, near);
+        }
         Level level = tree.getLevel();
         parts[0] = light;
         parts[1] = LevelRenderer.getLightColor(level, pos.above());
@@ -138,31 +156,35 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         poses.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutout(TEXTURE));
         drawTree(motion, poses, consumer, detail);
+        if (shadow && !detail) {
+            poses.popPose();
+            return;
+        }
         Map<String, ItemStack> hung = tree.ornaments().all();
         FirModel model = motion.pose.model();
-        VertexConsumer threads = buffers.getBuffer(RenderType.entityCutout(THREAD_TEXTURE));
-        for (Map.Entry<String, ItemStack> entry : hung.entrySet()) {
-            FirModel.Hook at = model.hook(entry.getKey());
-            if (at != null && shows(motion, at.id()) && !topper(at.id(), entry.getValue())) {
-                drawThread(poses, threads, motion.pose.hook(at, hook), motion.branch(at.id()), lightAt(hook.y));
+        if (!shadow) {
+            float sharpness = sharpness(Math.sqrt(distance));
+            if (sharpness >= THIN) {
+                drawThreads(motion, hung, poses, buffers);
             }
+            DecorDraw.draw(tree, motion, poses, buffers, parts, glows, detail, sharpness, facing, camera);
         }
-        if (motion.dragged != null) {
-            drawThread(poses, threads, hook.set(motion.dragAt), null, lightAt(hook.y));
-        }
-        DecorDraw.draw(tree, motion, poses, buffers, parts, glows, detail, facing, camera);
+        // What is drawn as see-through is put in order by distance every frame, which a shadow map has no use for.
+        MultiBufferSource flat = shadow ? type -> buffers.getBuffer(type == Sheets.translucentCullBlockSheet() ? Sheets.cutoutBlockSheet() : type)
+                : buffers;
         for (Map.Entry<String, ItemStack> entry : hung.entrySet()) {
             FirModel.Hook at = model.hook(entry.getKey());
             if (at != null && shows(motion, at.id())) {
                 motion.pose.hook(at, hook);
                 boolean lit = at.id().equals(motion.hovered);
-                drawOrnament(level, at.id(), entry.getValue(), poses, buffers, lit ? LightTexture.FULL_BRIGHT : lightAt(hook.y), lit ? 1.15F : 1.0F, 0.0F,
+                MultiBufferSource into = entry.getValue().getItem() instanceof BlockItem ? buffers : flat;
+                drawOrnament(level, at.id(), entry.getValue(), poses, into, lit ? LightTexture.FULL_BRIGHT : lightAt(hook.y), lit ? 1.15F : 1.0F, 0.0F,
                         motion.branch(at.id()));
             }
         }
         // Lights glow round about and twinkle, each to its own beat; a star on the top shines.
         for (TreeMotion.Branch branch : motion.branches) {
-            if (branch.glow > 0.0F && shows(motion, branch.hook.id()) && hung.containsKey(branch.hook.id())) {
+            if (!shadow && branch.glow > 0.0F && shows(motion, branch.hook.id()) && hung.containsKey(branch.hook.id())) {
                 motion.pose.hook(branch.hook, hook);
                 drawLight(level, poses, buffers, facing, camera, branch, motion.time, glows);
             }
@@ -187,7 +209,7 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
                 drawOrnament(level, flight.landing ? entry.getKey() : "off", flight.stack, poses, buffers, lightAt(hook.y), size, spin, null);
             }
         }
-        if (motion.hovered != null) {
+        if (motion.hovered != null && !shadow) {
             FirModel.Hook at = model.hook(motion.hovered);
             if (at != null && !hung.containsKey(at.id()) && !motion.flights.containsKey(at.id())) {
                 motion.pose.hook(at, hook);
@@ -225,6 +247,15 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         return Math.acos(Math.max(-1.0, Math.min(1.0, cos))) <= halfDiagonal + size;
     }
 
+    /** Screen pixels a model pixel takes {@code distance} blocks from the eye. */
+    private static float sharpness(double distance) {
+        if (!QuadBatch.fromEye()) {
+            return Float.MAX_VALUE;
+        }
+        float scale = RenderSystem.getProjectionMatrix().m11() * Minecraft.getInstance().getWindow().getHeight() / 2.0F;
+        return scale / 16.0F / (float) Math.max(0.5, distance);
+    }
+
     /** A star on the top stands on the leader's tip, turned to the viewer, instead of hanging on a thread. */
     private static boolean topper(String hook, ItemStack stack) {
         return "top".equals(hook) && OrnamentKind.isStar(stack);
@@ -248,13 +279,14 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         // A little towards the camera, so the needles round the hook do not hide it.
         poses.translate(0.0F, 0.0F, -3.0F);
         float pulse = 1.0F + 0.12F * (float) Math.sin(time * 4.0F);
-        VertexConsumer glow = buffers.getBuffer(FirRenderTypes.GLOW);
+        QuadBatch.glow(buffers.getBuffer(FirRenderTypes.GLOW));
         Matrix4f pose = poses.last().pose();
         float turn = (float) Math.toRadians(time * 25.0F);
         for (int ray = 0; ray < 4; ray++) {
-            ray(glow, pose, turn + ray * (float) (Math.PI / 2.0), GLINT_RAY * pulse, 0.4F, GLINT, 0.45F);
+            ray(pose, turn + ray * (float) (Math.PI / 2.0), GLINT_RAY * pulse, 0.4F, GLINT, 0.45F);
         }
-        disc(glow, pose, GLINT_DISC * pulse, GLINT, 0.55F);
+        disc(pose, GLINT_DISC * pulse, GLINT, 0.55F);
+        QuadBatch.end();
         poses.popPose();
     }
 
@@ -282,17 +314,18 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         poses.translate(0.0F, 0.0F, -2.0F);
         int color = OrnamentGlow.colour(branch.stack);
         float strength = Math.min(1.0F, 0.3F + branch.glow * 0.5F) * twinkle * (star ? Math.max(0.6F, glows) : glows);
-        VertexConsumer glow = buffers.getBuffer(FirRenderTypes.GLOW);
+        QuadBatch.glow(buffers.getBuffer(FirRenderTypes.GLOW));
         Matrix4f pose = poses.last().pose();
-        disc(glow, pose, (star ? 9.0F : 6.0F) * (0.92F + 0.08F * twinkle), color, strength * 0.7F);
+        disc(pose, (star ? 9.0F : 6.0F) * (0.92F + 0.08F * twinkle), color, strength * 0.7F);
         if (star) {
             // Eight soft rays, long and short by turns, slowly turning.
             float turn = (float) Math.toRadians(time * 12.0F);
             for (int ray = 0; ray < 8; ray++) {
                 float length = (ray % 2 == 0 ? 15.0F : 10.0F) * (0.9F + 0.1F * twinkle);
-                ray(glow, pose, turn + ray * (float) (Math.PI / 4.0), length, 1.1F, color, strength);
+                ray(pose, turn + ray * (float) (Math.PI / 4.0), length, 1.1F, color, strength);
             }
         }
+        QuadBatch.end();
         poses.popPose();
     }
 
@@ -311,53 +344,54 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
      */
 
     /** A soft round glow of {@code radius} pixels: bright in the middle, half at 0.4 of the way out, nothing at the edge. */
-    private void disc(VertexConsumer consumer, Matrix4f pose, float radius, int color, float alpha) {
-        float r = (color >> 16 & 0xFF) / 255.0F;
-        float g = (color >> 8 & 0xFF) / 255.0F;
-        float b = (color & 0xFF) / 255.0F;
+    private void disc(Matrix4f pose, float radius, int color, float alpha) {
         float inner = radius * 0.4F;
-        float innerAlpha = alpha * 0.45F;
+        int middle = QuadBatch.glowColour(color, alpha);
+        int half = QuadBatch.glowColour(color, alpha * 0.45F);
+        int none = QuadBatch.glowColour(color, 0.0F);
+        // The middle in slices two segments wide: a quad for each two.
+        for (int i = 0; i < DISC; i += 2) {
+            glowVertex(pose, 0.0F, 0.0F, middle);
+            glowVertex(pose, inner * DISC_COS[i + 2], inner * DISC_SIN[i + 2], half);
+            glowVertex(pose, inner * DISC_COS[i + 1], inner * DISC_SIN[i + 1], half);
+            glowVertex(pose, inner * DISC_COS[i], inner * DISC_SIN[i], half);
+        }
         for (int i = 0; i < DISC; i++) {
-            float c0 = DISC_COS[i];
-            float s0 = DISC_SIN[i];
-            float c1 = DISC_COS[i + 1];
-            float s1 = DISC_SIN[i + 1];
-            glowVertex(consumer, pose, 0.0F, 0.0F, r, g, b, alpha);
-            glowVertex(consumer, pose, 0.0F, 0.0F, r, g, b, alpha);
-            glowVertex(consumer, pose, inner * c1, inner * s1, r, g, b, innerAlpha);
-            glowVertex(consumer, pose, inner * c0, inner * s0, r, g, b, innerAlpha);
-            glowVertex(consumer, pose, inner * c0, inner * s0, r, g, b, innerAlpha);
-            glowVertex(consumer, pose, inner * c1, inner * s1, r, g, b, innerAlpha);
-            glowVertex(consumer, pose, radius * c1, radius * s1, r, g, b, 0.0F);
-            glowVertex(consumer, pose, radius * c0, radius * s0, r, g, b, 0.0F);
+            glowVertex(pose, inner * DISC_COS[i], inner * DISC_SIN[i], half);
+            glowVertex(pose, inner * DISC_COS[i + 1], inner * DISC_SIN[i + 1], half);
+            glowVertex(pose, radius * DISC_COS[i + 1], radius * DISC_SIN[i + 1], none);
+            glowVertex(pose, radius * DISC_COS[i], radius * DISC_SIN[i], none);
         }
     }
 
     /** A soft ray from the middle out at {@code angle} (radians), {@code width} pixels wide there, fading to its tip. */
-    private void ray(VertexConsumer consumer, Matrix4f pose, float angle, float length, float width, int color, float alpha) {
-        float r = (color >> 16 & 0xFF) / 255.0F;
-        float g = (color >> 8 & 0xFF) / 255.0F;
-        float b = (color & 0xFF) / 255.0F;
+    private void ray(Matrix4f pose, float angle, float length, float width, int color, float alpha) {
+        int root = QuadBatch.glowColour(color, alpha);
+        int none = QuadBatch.glowColour(color, 0.0F);
         float cos = (float) Math.cos(angle);
         float sin = (float) Math.sin(angle);
         float w = width / 2.0F;
         float tip = w * 0.3F;
         // Along (cos, sin), across (-sin, cos).
-        glowVertex(consumer, pose, sin * w, -cos * w, r, g, b, alpha);
-        glowVertex(consumer, pose, -sin * w, cos * w, r, g, b, alpha);
-        glowVertex(consumer, pose, cos * length - sin * tip, sin * length + cos * tip, r, g, b, 0.0F);
-        glowVertex(consumer, pose, cos * length + sin * tip, sin * length - cos * tip, r, g, b, 0.0F);
+        glowVertex(pose, sin * w, -cos * w, root);
+        glowVertex(pose, -sin * w, cos * w, root);
+        glowVertex(pose, cos * length - sin * tip, sin * length + cos * tip, none);
+        glowVertex(pose, cos * length + sin * tip, sin * length - cos * tip, none);
     }
 
-    private void glowVertex(VertexConsumer consumer, Matrix4f pose, float x, float y, float r, float g, float b, float a) {
+    private void glowVertex(Matrix4f pose, float x, float y, int colour) {
         pose.transformPosition(point.set(x, y, 0.0F));
-        consumer.vertex(point.x, point.y, point.z).color(r, g, b, a).endVertex();
+        QuadBatch.glowVertex(point.x, point.y, point.z, colour);
     }
 
     private void drawTree(TreeMotion motion, PoseStack poses, VertexConsumer consumer, boolean detail) {
         PoseStack.Pose last = poses.last();
+        // Every needle card has two sides: the one turned away from the eye is not worked out at all.
+        boolean fromEye = QuadBatch.fromEye();
+        QuadBatch.model(consumer);
         List<FirModel.Bone> bones = motion.pose.model().bones();
-        for (FirModel.Bone bone : bones) {
+        for (int b = 0; b < bones.size(); b++) {
+            FirModel.Bone bone = bones.get(b);
             if (bone.quads.isEmpty() || !detail && bone.detail) {
                 continue;
             }
@@ -368,22 +402,42 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
             Matrix4f matrix = motion.pose.matrix(bone);
             last.pose().mul(matrix, combined);
             last.normal().mul(boneNormals.set(matrix), normals);
-            for (FirModel.Quad quad : bone.quads) {
+            for (int q = 0; q < bone.quads.size(); q++) {
+                FirModel.Quad quad = bone.quads.get(q);
                 normals.transform(normal.set(quad.normal()));
                 float[] p = quad.positions();
+                if (fromEye && normal.dot(combined.transformPosition(point.set(p[0], p[1], p[2]))) > EDGE_ON * point.length()) {
+                    continue;
+                }
+                QuadBatch.normal(normal);
                 float[] uv = quad.uvs();
                 float shift = quad.normal().y() > 0.0F ? snow : 0.0F;
                 for (int i = 0; i < 4; i++) {
                     combined.transformPosition(point.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]));
-                    consumer.vertex(point.x, point.y, point.z, 1.0F, 1.0F, 1.0F, 1.0F, uv[i * 2], uv[i * 2 + 1] + shift,
-                            OverlayTexture.NO_OVERLAY, light, normal.x, normal.y, normal.z);
+                    QuadBatch.vertex(point.x, point.y, point.z, WHITE, uv[i * 2], uv[i * 2 + 1] + shift, light);
                 }
             }
         }
+        QuadBatch.end();
+    }
+
+    private void drawThreads(TreeMotion motion, Map<String, ItemStack> hung, PoseStack poses, MultiBufferSource buffers) {
+        FirModel model = motion.pose.model();
+        QuadBatch.model(buffers.getBuffer(RenderType.entityCutout(THREAD_TEXTURE)));
+        for (Map.Entry<String, ItemStack> entry : hung.entrySet()) {
+            FirModel.Hook at = model.hook(entry.getKey());
+            if (at != null && shows(motion, at.id()) && !topper(at.id(), entry.getValue())) {
+                drawThread(poses, motion.pose.hook(at, hook), motion.branch(at.id()), lightAt(hook.y));
+            }
+        }
+        if (motion.dragged != null) {
+            drawThread(poses, hook.set(motion.dragAt), null, lightAt(hook.y));
+        }
+        QuadBatch.end();
     }
 
     /** A thin crossed thread down from the hook, swung with what hangs on it, seen from both sides. */
-    private void drawThread(PoseStack poses, VertexConsumer consumer, Vector3f from, TreeMotion.Branch swing, int light) {
+    private void drawThread(PoseStack poses, Vector3f from, TreeMotion.Branch swing, int light) {
         poses.pushPose();
         poses.translate(from.x, from.y, from.z);
         swing(poses, swing);
@@ -395,12 +449,13 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
             for (int face = 0; face < 2; face++) {
                 float sign = face == 0 ? 1.0F : -1.0F;
                 last.normal().transform(normal.set(side == 0 ? 0.0F : sign, 0.0F, side == 0 ? sign : 0.0F));
+                QuadBatch.normal(normal);
                 float ex = dx * sign;
                 float ez = dz * sign;
-                threadVertex(last.pose(), consumer, -ex, 0.0F, ez, light);
-                threadVertex(last.pose(), consumer, -ex, -THREAD, ez, light);
-                threadVertex(last.pose(), consumer, ex, -THREAD, -ez, light);
-                threadVertex(last.pose(), consumer, ex, 0.0F, -ez, light);
+                threadVertex(last.pose(), -ex, 0.0F, ez, light);
+                threadVertex(last.pose(), -ex, -THREAD, ez, light);
+                threadVertex(last.pose(), ex, -THREAD, -ez, light);
+                threadVertex(last.pose(), ex, 0.0F, -ez, light);
             }
         }
         poses.popPose();
@@ -418,10 +473,9 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         last.normal().rotateZ(aboutZ).rotateX(aboutX);
     }
 
-    private void threadVertex(Matrix4f pose, VertexConsumer consumer, float x, float y, float z, int light) {
+    private void threadVertex(Matrix4f pose, float x, float y, float z, int light) {
         pose.transformPosition(point.set(x, y, z));
-        consumer.vertex(point.x, point.y, point.z, 1.0F, 1.0F, 1.0F, 1.0F, 0.5F, 0.5F, OverlayTexture.NO_OVERLAY, light,
-                normal.x, normal.y, normal.z);
+        QuadBatch.vertex(point.x, point.y, point.z, WHITE, 0.5F, 0.5F, light);
     }
 
     /**
