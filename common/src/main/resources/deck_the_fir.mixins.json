@@ -4,6 +4,7 @@
   "package": "com.pockyl.deck_the_fir.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "ItemModelPropertiesAccessor",
     "RenderTypeAccessor"
   ],
   "injectors": {

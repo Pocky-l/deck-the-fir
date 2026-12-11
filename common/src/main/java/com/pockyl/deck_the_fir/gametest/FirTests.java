@@ -25,6 +25,7 @@ import com.pockyl.deck_the_fir.station.FirLogic;
 import com.pockyl.deck_the_fir.station.FirStation;
 import com.pockyl.deck_the_fir.tree.Decor;
 import com.pockyl.deck_the_fir.tree.FirModel;
+import com.pockyl.deck_the_fir.tree.FirSize;
 import com.pockyl.deck_the_fir.tree.FirTreeBlock;
 import com.pockyl.deck_the_fir.tree.FirTreeBlockEntity;
 import com.pockyl.deck_the_fir.tree.FirTreeItem;
@@ -125,22 +126,160 @@ public final class FirTests {
      * the crown, limbs off the floor, the top under the block above.
      */
     public static void treesGrowTheirOwnWay(GameTestHelper helper) {
-        java.util.Set<Integer> counts = new java.util.HashSet<>();
         org.joml.Vector3f at = new org.joml.Vector3f();
-        for (long seed = 0; seed < 200; seed++) {
-            FirModel model = FirModel.of(seed);
-            counts.add(model.hooks().size());
-            helper.assertTrue(model.hooks().size() <= FirModel.maxHooks(), "Seed " + seed + " grew more hooks than the station has nodes");
-            helper.assertTrue(model.hook(firstHook()) != null && model.hook("top") != null, "Seed " + seed + " has no first hook or no top");
-            com.pockyl.deck_the_fir.tree.FirPose pose = new com.pockyl.deck_the_fir.tree.FirPose(model);
-            pose.compute();
-            for (FirModel.Hook hook : model.hooks()) {
-                pose.hook(hook, at);
-                float out = (float) Math.sqrt(at.x * at.x + at.z * at.z);
-                helper.assertTrue(at.y > 6.0F && at.y < 47.5F && out < 22.0F, "Seed " + seed + ": hook " + hook.id() + " at " + at);
+        for (FirSize size : FirSize.values()) {
+            java.util.Set<Integer> counts = new java.util.HashSet<>();
+            for (long seed = 0; seed < 200; seed++) {
+                FirModel model = FirModel.of(seed, size);
+                String tree = size + " tree of seed " + seed;
+                counts.add(model.hooks().size());
+                helper.assertTrue(model.hooks().size() <= size.maxHooks, tree + " grew more hooks than the station has nodes");
+                helper.assertTrue(model.hook(firstHook()) != null && model.hook("top") != null, tree + " has no first hook or no top");
+                com.pockyl.deck_the_fir.tree.FirPose pose = new com.pockyl.deck_the_fir.tree.FirPose(model);
+                pose.compute();
+                for (FirModel.Hook hook : model.hooks()) {
+                    pose.hook(hook, at);
+                    float out = (float) Math.sqrt(at.x * at.x + at.z * at.z);
+                    helper.assertTrue(at.y > size.stand() - 1.0F && at.y < size.pixels() - 0.5F && out < size.reach(),
+                            tree + ": hook " + hook.id() + " at " + at);
+                }
+            }
+            helper.assertTrue(counts.size() > 5, size + " trees grow alike: only " + counts.size() + " hook counts in 200 seeds");
+        }
+        helper.succeed();
+    }
+
+    /** A tree from before there were sizes is three blocks tall, and grew the shape it has now from its seed. */
+    public static void oldTreesStay(GameTestHelper helper) {
+        CompoundTag saved = new CompoundTag();
+        saved.putString("id", "deck_the_fir:fir_tree");
+        CompoundTag properties = new CompoundTag();
+        properties.putString("facing", "east");
+        properties.putString("part", "middle");
+        properties.putString("light", "12");
+        saved.put("properties", properties);
+        BlockState state = net.minecraft.nbt.NbtUtils.readBlockState(helper.getLevel().holderLookup(net.minecraft.core.registries.Registries.BLOCK), saved);
+        helper.assertTrue(FirTreeBlock.size(state) == FirSize.MEDIUM && state.getValue(FirTreeBlock.PART) == TreePart.MIDDLE
+                && state.getValue(FirTreeBlock.LIGHT) == 12 && state.getValue(FirTreeBlock.FACING) == Direction.EAST, "An old tree reads as " + state);
+        ItemStack item = new ItemStack(ModContent.FIR_TREE_ITEM);
+        CompoundTag kept = new CompoundTag();
+        kept.putLong(FirTreeBlockEntity.SEED, 42L);
+        item.set(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA, net.minecraft.world.item.component.TypedEntityData.of(ModContent.FIR_TREE_ENTITY, kept));
+        helper.assertTrue(FirTreeItem.size(item) == FirSize.MEDIUM, "An old item is " + FirTreeItem.size(item));
+        // The names of the branches: what a saved ornament hangs on.
+        int shapes = 0;
+        for (long seed = 0; seed < 100; seed++) {
+            for (FirModel.Hook hook : FirModel.of(seed, FirSize.MEDIUM).hooks()) {
+                shapes = shapes * 31 + hook.id().hashCode();
             }
         }
-        helper.assertTrue(counts.size() > 5, "Trees grow alike: only " + counts.size() + " hook counts in 200 seeds");
+        helper.assertTrue(shapes == MEDIUM_SHAPES, "Trees of three blocks grow another way: " + shapes);
+        helper.succeed();
+    }
+
+    /** {@link #oldTreesStay}: the branches of a hundred trees of three blocks. It must never change: trees in worlds would. */
+    private static final int MEDIUM_SHAPES = -1029554480;
+
+    /** Tries to place {@code stack} on the floor; whether a tree stands there now. */
+    private static boolean tryPlace(GameTestHelper helper, ItemStack stack) {
+        try {
+            place(helper, stack);
+            return true;
+        } catch (AssertionError | net.minecraft.gametest.framework.GameTestAssertException none) {
+            // The game's own way to say that no block entity is there.
+            return false;
+        }
+    }
+
+    /** Whether a whole tree of {@code size} stands on the floor, and no more than that. */
+    private static void assertStands(GameTestHelper helper, FirSize size) {
+        for (int up = 0; up <= FirSize.MOST; up++) {
+            BlockState state = helper.getBlockState(BASE.above(up));
+            if (up >= size.blocks) {
+                helper.assertFalse(state.is(ModContent.FIR_TREE), size + ": a block of the tree too many, " + up + " up");
+                continue;
+            }
+            helper.assertTrue(state.is(ModContent.FIR_TREE) && state.getValue(FirTreeBlock.PART).height == up
+                    && FirTreeBlock.size(state) == size, size + ": block " + up + " of the tree is " + state);
+        }
+    }
+
+    private static List<ItemEntity> drops(GameTestHelper helper) {
+        return helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(BASE)).inflate(4.0));
+    }
+
+    /** Every size stands whole, and whichever block is broken the whole tree goes and drops once, as tall as it was. */
+    public static void everySizeStands(GameTestHelper helper) {
+        for (FirSize size : FirSize.values()) {
+            for (int broken = 0; broken < size.blocks; broken++) {
+                FirTreeBlockEntity tree = place(helper, FirTreeItem.of(size));
+                assertStands(helper, size);
+                tree.hang("top", new ItemStack(Items.NETHER_STAR), null);
+                helper.getLevel().destroyBlock(helper.absolutePos(BASE.above(broken)), true);
+                for (int up = 0; up < size.blocks; up++) {
+                    helper.assertTrue(helper.getBlockState(BASE.above(up)).isAir(), size + " broken at " + broken + ": block " + up + " still stands");
+                }
+                List<ItemEntity> drops = drops(helper);
+                helper.assertTrue(drops.size() == 1 && FirTreeItem.size(drops.get(0).getItem()) == size
+                        && FirTreeItem.ornaments(drops.get(0).getItem()) == 1, size + " broken at " + broken + " dropped " + drops);
+                drops.forEach(ItemEntity::discard);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** A tree needs its room: one too tall for the place is refused, and one under a ceiling does not grow. */
+    public static void needsItsRoom(GameTestHelper helper) {
+        helper.setBlock(BASE.above(3), Blocks.STONE);
+        helper.assertFalse(tryPlace(helper, FirTreeItem.of(FirSize.TALL)), "A tree of four blocks stands in a room of three");
+        helper.assertTrue(tryPlace(helper, FirTreeItem.of(FirSize.MEDIUM)), "A tree of three blocks was refused");
+        ItemStack meal = new ItemStack(Items.BONE_MEAL, 5);
+        helper.assertFalse(net.minecraft.world.item.BoneMealItem.growCrop(meal, helper.getLevel(), helper.absolutePos(BASE)), "It grew into the ceiling");
+        helper.assertTrue(meal.getCount() == 5, "Bone meal was wasted");
+        assertStands(helper, FirSize.MEDIUM);
+        helper.setBlock(BASE.above(3), Blocks.AIR);
+        helper.assertTrue(net.minecraft.world.item.BoneMealItem.growCrop(meal, helper.getLevel(), helper.absolutePos(BASE)), "It did not grow");
+        helper.assertTrue(meal.getCount() == 4, "Growing costs one bone meal, not " + (5 - meal.getCount()));
+        assertStands(helper, FirSize.TALL);
+        helper.succeed();
+    }
+
+    /** Bone meal grows a tree to the largest size, shears cut it to the smallest; nothing that hangs on it is ever lost. */
+    public static void growsAndIsCut(GameTestHelper helper) {
+        FirTreeBlockEntity tree = place(helper, FirTreeItem.of(FirSize.MEDIUM));
+        long seed = tree.seed();
+        int hung = 0;
+        for (FirModel.Hook hook : tree.model().hooks()) {
+            hung += tree.hang(hook.id(), new ItemStack(hook.isTop() ? Items.NETHER_STAR : Items.APPLE), null) ? 1 : 0;
+        }
+        tree.dress(decor -> decor.add(Decor.Piece.fresh(Decor.Kind.BEADS, 5, 0)), Decor.Kind.BEADS, true, null);
+        ItemStack meal = new ItemStack(Items.BONE_MEAL, 5);
+        for (FirSize size : new FirSize[] {FirSize.TALL, FirSize.GRAND}) {
+            // On any of its blocks.
+            net.minecraft.world.item.BoneMealItem.growCrop(meal, helper.getLevel(), helper.absolutePos(BASE.above(size.blocks - 2)));
+            assertStands(helper, size);
+            helper.assertTrue(tree.size() == size && tree.seed() == seed, "It grew into another tree");
+            helper.assertTrue(tree.ornaments().count() == hung, size + " lost ornaments: " + tree.ornaments().count() + " of " + hung);
+            helper.assertTrue(tree.ornaments().get("top").is(Items.NETHER_STAR), "The star left the top");
+            tree.ornaments().all().keySet().forEach(hook -> helper.assertTrue(tree.model().hook(hook) != null, "An ornament hangs on no hook: " + hook));
+        }
+        helper.assertFalse(net.minecraft.world.item.BoneMealItem.growCrop(meal, helper.getLevel(), helper.absolutePos(BASE)), "It grew past the largest");
+        helper.assertTrue(drops(helper).isEmpty(), "Something fell off a growing tree");
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SHEARS));
+        for (int blocks = FirSize.MOST - 1; blocks >= FirSize.LEAST - 1; blocks--) {
+            FirSize size = FirSize.of(blocks);
+            BlockPos base = helper.absolutePos(BASE);
+            helper.getLevel().getBlockState(base).useItemOn(player.getMainHandItem(), helper.getLevel(), player, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(base), Direction.SOUTH, base, false));
+            assertStands(helper, size);
+            int fallen = drops(helper).stream().map(ItemEntity::getItem).filter(stack -> !stack.is(Items.SPRUCE_LEAVES)).mapToInt(ItemStack::getCount).sum();
+            helper.assertTrue(tree.ornaments().count() + fallen == hung, size + ": " + tree.ornaments().count() + " hang and " + fallen
+                    + " fell of " + hung);
+            helper.assertTrue(tree.ornaments().get("top").is(Items.NETHER_STAR) && tree.decor().get(5) != null, size + " lost its star or its beads");
+            tree.ornaments().all().keySet().forEach(hook -> helper.assertTrue(tree.model().hook(hook) != null, "An ornament hangs on no hook: " + hook));
+        }
+        drops(helper).forEach(ItemEntity::discard);
         helper.succeed();
     }
 

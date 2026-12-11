@@ -12,30 +12,35 @@ import java.util.Map;
 /**
  * One fir, as {@link FirGen} grew it from its seed: x and z centred on the trunk, y up from the floor of the stand block, 16
  * pixels to a block, front towards -z. Bones keep their rest turn; the quads of a bone are in model space before any turn, so
- * a bone's matrix is all that moves them. The same seed gives the same tree on the client and the server.
+ * a bone's matrix is all that moves them. The same seed and size give the same tree on the client and the server.
  */
 public final class FirModel {
     /** Every inner and tip needle spray has a snowy copy this many texture rows below it on {@code fir_tree.png}. */
     public static final int SNOW_ROWS = 37;
 
-    /** Grown trees by seed: a world rarely has more firs than this in sight. */
+    private record Key(long seed, FirSize size) {
+    }
+
+    /** Grown trees by seed and size: a world rarely has more firs than this in sight. */
     private static final int CACHE = 64;
-    private static final Map<Long, FirModel> GROWN = new LinkedHashMap<>(16, 0.75F, true) {
+    private static final Map<Key, FirModel> GROWN = new LinkedHashMap<>(16, 0.75F, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<Long, FirModel> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<Key, FirModel> eldest) {
             return size() > CACHE;
         }
     };
 
     private final long seed;
+    private final FirSize size;
     private final List<Bone> bones;
     private final Map<String, Bone> byName;
     private final List<Hook> hooks;
     private final Map<String, Hook> hooksById;
     private final List<Limb> limbs;
 
-    FirModel(long seed, List<Bone> bones, List<Hook> hooks, List<Limb> limbs) {
+    FirModel(long seed, FirSize size, List<Bone> bones, List<Hook> hooks, List<Limb> limbs) {
         this.seed = seed;
+        this.size = size;
         this.bones = Collections.unmodifiableList(bones);
         Map<String, Bone> names = new LinkedHashMap<>();
         bones.forEach(bone -> names.put(bone.name, bone));
@@ -47,20 +52,19 @@ public final class FirModel {
         this.limbs = Collections.unmodifiableList(limbs);
     }
 
-    /** The fir grown from {@code seed}. */
-    public static FirModel of(long seed) {
+    /** The fir of {@code size} grown from {@code seed}. */
+    public static FirModel of(long seed, FirSize size) {
         synchronized (GROWN) {
-            return GROWN.computeIfAbsent(seed, FirGen::grow);
+            return GROWN.computeIfAbsent(new Key(seed, size), key -> FirGen.grow(key.seed, key.size));
         }
-    }
-
-    /** The most hooks any tree can have: the station holds a node for each. */
-    public static int maxHooks() {
-        return FirGen.maxHooks();
     }
 
     public long seed() {
         return seed;
+    }
+
+    public FirSize size() {
+        return size;
     }
 
     /** The limbs that carry hooks, from the bottom tier up: where garlands and lights are laid. */

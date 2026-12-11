@@ -44,7 +44,11 @@ public final class ModGameTests {
             new Test("hang_from_cursor_and_take_back", FirTests::hangFromCursorAndTakeBack),
             new Test("cursor_only_and_swap", FirTests::cursorOnlyAndSwap),
             new Test("move_to_free_hook", FirTests::moveToFreeHook),
-            new Test("clients_see_the_same_list", FirTests::clientsSeeTheSameList));
+            new Test("clients_see_the_same_list", FirTests::clientsSeeTheSameList),
+            new Test("old_trees_stay", FirTests::oldTreesStay),
+            new Test("every_size_stands", FirTests::everySizeStands),
+            new Test("needs_its_room", FirTests::needsItsRoom),
+            new Test("grows_and_is_cut", FirTests::growsAndIsCut));
 
     private ModGameTests() {
     }
