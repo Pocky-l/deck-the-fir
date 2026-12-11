@@ -14,6 +14,7 @@ import org.joml.Vector3fc;
 import com.pockyl.deck_the_fir.station.FirStation;
 import com.pockyl.deck_the_fir.tree.Decor;
 import com.pockyl.deck_the_fir.tree.FirModel;
+import com.pockyl.deck_the_fir.tree.FirSize;
 import com.pockyl.deck_the_fir.tree.FirTreeBlockEntity;
 import com.pockyl.diegesis.api.client.NodeView;
 import com.pockyl.diegesis.api.client.StationBehavior;
@@ -68,8 +69,8 @@ final class Decorating implements StationBehavior {
     Decorating(StationView view) {
         this.view = view;
         FirTreeBlockEntity tree = tree();
-        model = tree != null ? tree.model() : FirModel.of(0L);
-        int slots = FirModel.maxHooks();
+        model = tree != null ? tree.model() : FirModel.of(0L, FirSize.MEDIUM);
+        int slots = java.util.Arrays.stream(FirSize.values()).mapToInt(size -> size.maxHooks).max().orElse(0);
         nodes = new NodeView[slots];
         front = new boolean[slots];
         tooltips = new ItemStack[slots];
@@ -203,8 +204,9 @@ final class Decorating implements StationBehavior {
         }
         ItemStack carried = carried();
         if (!carried.isEmpty() && mode == Mode.NONE) {
-            // Nodes are not hovered with a stack on the cursor: the free hook under it is found here.
-            hovered(tree, motion, cursorPoint().map(point -> pick(tree, motion, point, false)).orElse(null));
+            // Nodes are not hovered with a stack on the cursor: the hook under it is found here, as a click finds it. Over one that
+            // is taken nothing shows see-through: a click swaps there.
+            hovered(tree, motion, cursorPoint().map(point -> under(tree, motion, point, false)).orElse(null));
         }
         ItemStack selection = selection();
         motion.preview = mode == Mode.NONE && motion.hovered != null && !tree.ornaments().has(motion.hovered) ? selection : ItemStack.EMPTY;
@@ -267,6 +269,7 @@ final class Decorating implements StationBehavior {
         if (button != 0) {
             return false;
         }
+        hook = aimed(tree, motion, hook);
         if (motion.waitsFor(hook)) {
             // The model is on its way to hang one there.
             return true;
@@ -318,8 +321,11 @@ final class Decorating implements StationBehavior {
             String target = takeTarget(tree, motion, hook);
             swept.add(target);
             take(tree, motion, target);
-        } else if (takenHere(tree, motion, hook) && !motion.waitsFor(hook)) {
-            pressed = hook;
+            return;
+        }
+        String target = aimed(tree, motion, hook);
+        if (takenHere(tree, motion, target) && !motion.waitsFor(target)) {
+            pressed = target;
             mode = Mode.PRESSED;
         }
     }
@@ -489,27 +495,42 @@ final class Decorating implements StationBehavior {
      * sweep works one hook at a time, the one under the cursor.
      */
     private String under(FirTreeBlockEntity tree, TreeMotion motion, Vector3fc point, boolean taken) {
+        String hook = nearest(tree, motion, point);
+        if (hook == null) {
+            return null;
+        }
+        // A hook the model is on its way to counts as taken (it can be taken back), one just taken as neither.
+        boolean waits = motion.waitsFor(hook);
+        boolean fits = taken ? takenHere(tree, motion, hook) || waits
+                : !tree.ornaments().has(hook) && !waits && !motion.flights.containsKey(hook) && !motion.hidden.containsKey(hook);
+        return fits ? hook : null;
+    }
+
+    /** Of the hooks facing the camera, free or taken, the one nearest the cursor, within {@link #SWEEP_REACH}. */
+    private String nearest(FirTreeBlockEntity tree, TreeMotion motion, Vector3fc point) {
         List<FirModel.Hook> hooks = model.hooks();
         String best = null;
-        boolean bestFits = false;
         float bestOff = SWEEP_REACH;
         for (int i = 0; i < hooks.size(); i++) {
             FirModel.Hook hook = hooks.get(i);
             if (!front[i]) {
                 continue;
             }
-            boolean has = tree.ornaments().has(hook.id()) && !motion.hidden.containsKey(hook.id());
-            boolean waits = motion.waitsFor(hook.id());
-            float off = off(motion, hook, point, has ? HANGING_MIDDLE : 0.0F);
+            float off = off(motion, hook, point, takenHere(tree, motion, hook.id()) ? HANGING_MIDDLE : 0.0F);
             if (off < bestOff) {
                 bestOff = off;
                 best = hook.id();
-                // A hook the model is on its way to counts as taken (it can be taken back), one just taken as neither.
-                bestFits = taken ? has || waits
-                        : !has && !waits && !motion.flights.containsKey(hook.id()) && !motion.hidden.containsKey(hook.id());
             }
         }
-        return bestFits ? best : null;
+        return best;
+    }
+
+    /**
+     * The hook a press means: the one nearest the cursor, which the preview shows too, else {@code hook}, the one whose box was
+     * pressed. The boxes are large and overlap, on a little tree most of all, and the one in front is seldom the one aimed at.
+     */
+    private String aimed(FirTreeBlockEntity tree, TreeMotion motion, String hook) {
+        return cursorPoint().map(point -> nearest(tree, motion, point)).orElse(hook);
     }
 
     /** How far (radians) {@code hook} is off the line from the camera through {@code point} (scene pixels). */

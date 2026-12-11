@@ -11,6 +11,7 @@ import org.joml.Vector3f;
 
 import com.pockyl.deck_the_fir.tree.FirModel;
 import com.pockyl.deck_the_fir.tree.FirPose;
+import com.pockyl.deck_the_fir.tree.FirSize;
 import com.pockyl.deck_the_fir.tree.FirTreeBlock;
 import com.pockyl.deck_the_fir.tree.FirTreeBlockEntity;
 import com.pockyl.deck_the_fir.tree.OrnamentKind;
@@ -192,16 +193,44 @@ public final class TreeMotion {
         }
     }
 
+    /** How tall the tree was before it last grew or was cut back, of how tall it is; 1 for a tree that did neither. */
+    private float grewFrom = 1.0F;
+    /** Seconds it takes to grow a size, with a little spring at the end, and to shrink one. */
+    private static final float GROWS = 0.9F;
+    private static final float SHRINKS = 0.3F;
+
+    /** How large the tree is drawn now, 1 its own size: not it only while it grows or shrinks to it. */
+    float grown() {
+        if (grewFrom == 1.0F) {
+            return 1.0F;
+        }
+        boolean grows = grewFrom < 1.0F;
+        float t = time / (grows ? GROWS : SHRINKS);
+        if (t >= 1.0F) {
+            grewFrom = 1.0F;
+            return 1.0F;
+        }
+        float left = 1.0F - t;
+        float eased = grows ? 1.0F - left * left * ((GROW_OVERSHOOT + 1.0F) * left - GROW_OVERSHOOT) : 1.0F - left * left * left;
+        return grewFrom + (1.0F - grewFrom) * eased;
+    }
+
+    private static final float GROW_OVERSHOOT = 1.9F;
+
     Branch branch(String hook) {
         return byHook.get(hook);
     }
 
     public static TreeMotion of(FirTreeBlockEntity tree) {
         FirModel model = tree.model();
-        if (tree.clientState instanceof TreeMotion motion && motion.pose.model() == model) {
-            return motion;
+        if (tree.clientState instanceof TreeMotion known && known.pose.model() == model) {
+            return known;
         }
         TreeMotion motion = new TreeMotion(model);
+        if (tree.clientState instanceof TreeMotion known && known.pose.model().seed() == model.seed()) {
+            // The same tree grown or cut back: it goes from as tall as it was to as tall as it is.
+            motion.grewFrom = known.pose.model().size().blocks / (float) model.size().blocks * known.grown();
+        }
         motion.settle(tree.ornaments());
         tree.clientState = motion;
         return motion;
@@ -462,7 +491,9 @@ public final class TreeMotion {
         }
         Vector3f from = hand != null ? hand.add(0.0F, -HAND_TO_THREAD, 0.0F) : waiting.from;
         float distance = pose.hook(at, landing).distance(from);
-        float seconds = hand != null && distance < 6.0F ? 0.06F + distance * 0.03F : 0.28F + Math.min(0.22F, distance / 300.0F);
+        // From a hand at the hook it is there at once; thrown up to a high one it takes its time.
+        float seconds = hand != null && distance < 6.0F ? 0.06F + distance * 0.03F
+                : 0.28F + Math.min(0.22F, distance / 300.0F) + (hand == null ? 0.0F : Math.min(0.4F, Math.max(0.0F, distance - 20.0F) / 70.0F));
         flights.put(hook, new Flight(waiting.stack, new Vector3f(from), null, time, seconds, true));
     }
 
@@ -560,7 +591,7 @@ public final class TreeMotion {
             if (level == null) {
                 return 0.0F;
             }
-            if (!level.canSeeSky(tree.getBlockPos().above(3))) {
+            if (!level.canSeeSky(tree.getBlockPos().above(tree.size().blocks))) {
                 return 0.06F;
             }
             return level.isThundering() ? 2.0F : level.isRaining() ? 1.0F : 0.35F;
@@ -586,7 +617,9 @@ public final class TreeMotion {
             wait = 0.1F;
             BlockPos base = tree.getBlockPos();
             if (reach == null) {
-                reach = new AABB(base).inflate(1.4, 0.0, 1.4).expandTowards(0.0, 2.2, 0.0);
+                FirSize size = motion.pose.model().size();
+                double out = size == FirSize.MEDIUM ? 1.4 : size.reach() / 16.0 - 0.1;
+                reach = new AABB(base).inflate(out, 0.0, out).expandTowards(0.0, size.blocks - 0.8, 0.0);
             }
             List<Entity> found = level.getEntities((Entity) null, reach, SOLID);
             if (found.isEmpty()) {

@@ -1,10 +1,28 @@
 {
   "variants": {
-    "part=base,facing=north": {"model": "deck_the_fir:block/fir_tree_stand"},
-    "part=base,facing=east": {"model": "deck_the_fir:block/fir_tree_stand", "y": 90},
-    "part=base,facing=south": {"model": "deck_the_fir:block/fir_tree_stand", "y": 180},
-    "part=base,facing=west": {"model": "deck_the_fir:block/fir_tree_stand", "y": 270},
+    "part=base,size=1,facing=north": {"model": "deck_the_fir:block/fir_tree_stand_tiny"},
+    "part=base,size=1,facing=east": {"model": "deck_the_fir:block/fir_tree_stand_tiny", "y": 90},
+    "part=base,size=1,facing=south": {"model": "deck_the_fir:block/fir_tree_stand_tiny", "y": 180},
+    "part=base,size=1,facing=west": {"model": "deck_the_fir:block/fir_tree_stand_tiny", "y": 270},
+    "part=base,size=2,facing=north": {"model": "deck_the_fir:block/fir_tree_stand_small"},
+    "part=base,size=2,facing=east": {"model": "deck_the_fir:block/fir_tree_stand_small", "y": 90},
+    "part=base,size=2,facing=south": {"model": "deck_the_fir:block/fir_tree_stand_small", "y": 180},
+    "part=base,size=2,facing=west": {"model": "deck_the_fir:block/fir_tree_stand_small", "y": 270},
+    "part=base,size=3,facing=north": {"model": "deck_the_fir:block/fir_tree_stand"},
+    "part=base,size=3,facing=east": {"model": "deck_the_fir:block/fir_tree_stand", "y": 90},
+    "part=base,size=3,facing=south": {"model": "deck_the_fir:block/fir_tree_stand", "y": 180},
+    "part=base,size=3,facing=west": {"model": "deck_the_fir:block/fir_tree_stand", "y": 270},
+    "part=base,size=4,facing=north": {"model": "deck_the_fir:block/fir_tree_stand_tall"},
+    "part=base,size=4,facing=east": {"model": "deck_the_fir:block/fir_tree_stand_tall", "y": 90},
+    "part=base,size=4,facing=south": {"model": "deck_the_fir:block/fir_tree_stand_tall", "y": 180},
+    "part=base,size=4,facing=west": {"model": "deck_the_fir:block/fir_tree_stand_tall", "y": 270},
+    "part=base,size=5,facing=north": {"model": "deck_the_fir:block/fir_tree_stand_grand"},
+    "part=base,size=5,facing=east": {"model": "deck_the_fir:block/fir_tree_stand_grand", "y": 90},
+    "part=base,size=5,facing=south": {"model": "deck_the_fir:block/fir_tree_stand_grand", "y": 180},
+    "part=base,size=5,facing=west": {"model": "deck_the_fir:block/fir_tree_stand_grand", "y": 270},
     "part=middle": {"model": "deck_the_fir:block/fir_tree"},
-    "part=top": {"model": "deck_the_fir:block/fir_tree"}
+    "part=top": {"model": "deck_the_fir:block/fir_tree"},
+    "part=fourth": {"model": "deck_the_fir:block/fir_tree"},
+    "part=fifth": {"model": "deck_the_fir:block/fir_tree"}
   }
 }

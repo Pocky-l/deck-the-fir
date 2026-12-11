@@ -73,4 +73,24 @@ public final class ModGameTests {
     public static void clientsSeeTheSameList(GameTestHelper helper) {
         FirTests.clientsSeeTheSameList(helper);
     }
+
+    @GameTest(template = "empty")
+    public static void oldTreesStay(GameTestHelper helper) {
+        FirTests.oldTreesStay(helper);
+    }
+
+    @GameTest(template = "empty")
+    public static void everySizeStands(GameTestHelper helper) {
+        FirTests.everySizeStands(helper);
+    }
+
+    @GameTest(template = "empty")
+    public static void needsItsRoom(GameTestHelper helper) {
+        FirTests.needsItsRoom(helper);
+    }
+
+    @GameTest(template = "empty")
+    public static void growsAndIsCut(GameTestHelper helper) {
+        FirTests.growsAndIsCut(helper);
+    }
 }

@@ -4,11 +4,13 @@ import org.joml.Vector3f;
 
 /**
  * An ornament hung, from the click to the look back at it: over to the branch with the eyes on it, and then by how high the
- * branch is, bowing to it, an arm's length out, or on tiptoe at a second try.
+ * branch is, bowing to it, an arm's length out, on tiptoe at a second try, or, far over its head, thrown up to it.
  */
 final class Hanging {
     /** Shoulder height of a standing figure, pixels. */
     private static final float SHOULDER = 20.6F;
+    /** Pixels over the floor past which no stretching brings a hand near a hook: just over the top of a tree of three blocks. */
+    static final float HIGH = 50.0F;
 
     private Hanging() {
     }
@@ -45,6 +47,8 @@ final class Hanging {
         });
         if (hook.y < SHOULDER + 6.5F) {
             near(s, hook, job, quick);
+        } else if (hook.y > HIGH) {
+            toss(s, hook, job, quick);
         } else {
             strain(s, hook, job, quick);
         }
@@ -132,6 +136,35 @@ final class Hanging {
         });
     }
 
+    /** Far over its head: the eyes up at it, a dip with the ornament low behind, and a soft throw from under, up on the toes after it. */
+    private static void toss(Script s, Vector3f hook, Actor.Job job, boolean quick) {
+        float dip = quick ? 0.35F : 0.95F;
+        float go = dip + 0.2F;
+        s.then((a, p, t) -> {
+            a.turnTo(hook);
+            a.look(job.hook().get());
+            a.armSwing = 0.0F;
+            a.brisk = quick ? 1.6F : 1.3F;
+            if (t < dip - 0.4F) {
+                // Takes aim.
+                p.body(-3.0F, 0.0F, 0.0F).head(0.0F, 0.0F, 6.0F).armR(58.0F, -2.0F).armL(6.0F, 10.0F);
+            } else if (t < dip) {
+                p.hip(0.0F, -1.2F, -0.4F).body(13.0F, 10.0F, 0.0F).armR(-34.0F, 5.0F).armL(22.0F, 12.0F).put(Rig.SQUASH, 0.965F);
+            } else if (t < go + 0.35F) {
+                a.brisk = 1.9F;
+                p.hip(0.0F, 0.0F, 0.9F).body(-5.0F, -8.0F, -3.0F).armR(152.0F, 3.0F).armL(-10.0F, 24.0F).put(Rig.HEEL, 1.8F)
+                        .put(Rig.SQUASH, 1.035F);
+            } else {
+                // Its hand still up, it sees it land.
+                p.body(-5.0F, 0.0F, 0.0F).head(0.0F, 0.0F, 7.0F).armR(64.0F, 8.0F).armL(4.0F, 10.0F);
+            }
+            if (a.script.passed(go)) {
+                touch(a, job);
+            }
+            return t > go + (quick ? 0.6F : 1.5F);
+        });
+    }
+
     /** Stretched out to the hook, {@code miss} pixels short of it. */
     private static void stretch(Actor a, Rig p, Actor.Job job, float heel, float miss) {
         Vector3f at = new Vector3f(job.hook().get());
@@ -147,7 +180,7 @@ final class Hanging {
         Script s = new Script("after");
         s.work = true;
         float far = Math.max(1.0F, (float) Math.hypot(a.x, a.z));
-        float out = Math.min(40.0F, far + 8.0F) / far;
+        float out = Math.max(far, Math.min(Math.max(40.0F, a.stage.skirt + 14.0F), far + 8.0F)) / far;
         // Not into anybody.
         if (!a.stage.fits(a, new float[] {a.x * out, a.z * out})) {
             out = 1.0F;

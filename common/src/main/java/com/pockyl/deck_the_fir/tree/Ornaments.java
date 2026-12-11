@@ -4,9 +4,12 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Vector3f;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /** What hangs on a tree: one item on each taken hook, by the hook's id. Saved on the block entity and kept on the item. */
@@ -85,7 +88,7 @@ public final class Ornaments {
     /** Reads what hangs on {@code model}'s hooks; what hung on a hook it does not have moves to a free one. */
     public void load(ListTag list, FirModel model) {
         byHook.clear();
-        java.util.List<ItemStack> homeless = new java.util.ArrayList<>();
+        List<ItemStack> homeless = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
             CompoundTag entry = list.getCompound(i);
             String hook = entry.getString(HOOK);
@@ -111,6 +114,64 @@ public final class Ornaments {
         for (int i = 0; i < homeless.size(); i++) {
             byHook.put("lost_" + i, homeless.get(i));
         }
+    }
+
+    /**
+     * The tree they hang on has changed its shape from {@code before} to {@code after}: each moves to the free hook nearest where
+     * it hung (as high up the crown, on the same side of it), the one on the top stays on the top. Returns those there is no hook
+     * for any more, which hang there no longer.
+     */
+    List<ItemStack> refit(FirModel before, FirModel after) {
+        Map<String, ItemStack> hung = new LinkedHashMap<>(byHook);
+        Map<String, Vector3f> from = places(before);
+        Map<String, Vector3f> free = places(after);
+        byHook.clear();
+        ItemStack top = hung.remove("top");
+        if (top != null) {
+            byHook.put("top", top);
+        }
+        List<ItemStack> fallen = new ArrayList<>();
+        hung.forEach((hook, stack) -> {
+            Vector3f at = from.get(hook);
+            String nearest = null;
+            float best = Float.MAX_VALUE;
+            for (Map.Entry<String, Vector3f> place : free.entrySet()) {
+                float far = at == null ? 0.0F : place.getValue().distanceSquared(at);
+                if (far < best) {
+                    best = far;
+                    nearest = place.getKey();
+                }
+            }
+            if (nearest == null) {
+                fallen.add(stack);
+            } else {
+                free.remove(nearest);
+                byHook.put(nearest, stack);
+            }
+        });
+        return fallen;
+    }
+
+    /** Where the hooks of the crown are, the top left out: across it 1 at its widest, up it 0 at the lowest and 2 at the top. */
+    private static Map<String, Vector3f> places(FirModel model) {
+        FirPose rest = new FirPose(model);
+        Map<String, Vector3f> places = new LinkedHashMap<>();
+        float low = Float.MAX_VALUE;
+        float high = 0.0F;
+        float wide = 1.0F;
+        for (FirModel.Hook hook : model.hooks()) {
+            Vector3f at = rest.hook(hook, new Vector3f());
+            high = Math.max(high, at.y);
+            if (!hook.isTop()) {
+                low = Math.min(low, at.y);
+                wide = Math.max(wide, (float) Math.hypot(at.x, at.z));
+                places.put(hook.id(), at);
+            }
+        }
+        for (Vector3f at : places.values()) {
+            at.set(at.x / wide, (at.y - low) / Math.max(1.0F, high - low) * 2.0F, at.z / wide);
+        }
+        return places;
     }
 
     /** How many ornaments a saved tree holds, read from an item's tag without building them. */

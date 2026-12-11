@@ -17,6 +17,7 @@ import net.minecraft.world.phys.AABB;
 
 import com.pockyl.deck_the_fir.registry.ModContent;
 
+import java.util.List;
 import java.util.function.Predicate;
 
 /**
@@ -30,6 +31,8 @@ public final class FirTreeBlockEntity extends BlockEntity {
     private static final String CHANGE = "Change";
     /** The seed the tree grew from: kept on the item, so a tree taken down and put up again is the same tree. */
     public static final String SEED = "Seed";
+    /** How tall the tree is, for the item it becomes ({@link FirTreeItem#size}); the standing tree's block state says it. */
+    public static final String SIZE = "Size";
 
     private long seed = java.util.concurrent.ThreadLocalRandom.current().nextLong();
     private final Ornaments ornaments = new Ornaments();
@@ -47,9 +50,14 @@ public final class FirTreeBlockEntity extends BlockEntity {
         return seed;
     }
 
+    /** How tall this tree is. */
+    public FirSize size() {
+        return FirTreeBlock.size(getBlockState());
+    }
+
     /** The shape this tree grew into. */
     public FirModel model() {
-        return FirModel.of(seed);
+        return FirModel.of(seed, size());
     }
 
     public Ornaments ornaments() {
@@ -70,8 +78,11 @@ public final class FirTreeBlockEntity extends BlockEntity {
     public record Change(Kind kind, String hook, String from, int player, int serial) {
         public static final Change NONE = new Change(Kind.NONE, "", "", -1, 0);
 
-        /** {@code DECOR}: the tree's decorations changed; {@code hook} is the kind's id (empty: all of them), {@code from} "on" or "off". */
-        public enum Kind { NONE, HANG, TAKE, MOVE, DECOR }
+        /**
+         * {@code DECOR}: the tree's decorations changed; {@code hook} is the kind's id (empty: all of them), {@code from} "on" or
+         * "off". {@code SIZE}: it grew or was cut back, {@code from} its blocks before.
+         */
+        public enum Kind { NONE, HANG, TAKE, MOVE, DECOR, SIZE }
 
         CompoundTag save() {
             CompoundTag tag = new CompoundTag();
@@ -137,6 +148,16 @@ public final class FirTreeBlockEntity extends BlockEntity {
         return true;
     }
 
+    /**
+     * The tree has grown or been cut back from the shape {@code before}: what hung on it moves to the nearest hooks of its shape
+     * now. Returns what found no hook: the caller's to drop.
+     */
+    List<ItemStack> reshape(FirModel before) {
+        List<ItemStack> fallen = ornaments.refit(before, model());
+        changed(new Change(Change.Kind.SIZE, "", String.valueOf(before.size().blocks), -1, change.serial + 1));
+        return fallen;
+    }
+
     /** The block light of everything on the tree: the brighter of its ornaments and its string lights, and a third of the other. */
     public int light() {
         int hung = ornaments.light();
@@ -166,6 +187,7 @@ public final class FirTreeBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         tag.putLong(SEED, seed);
+        tag.putInt(SIZE, size().blocks);
         tag.put(Ornaments.TAG, ornaments.save());
         tag.put(Decor.TAG, decor.save());
     }
@@ -190,7 +212,9 @@ public final class FirTreeBlockEntity extends BlockEntity {
             change = Change.load(tag.getCompound(CHANGE));
         }
         if (before != null && change.serial != previous.serial) {
-            if (change.kind == Change.Kind.DECOR) {
+            if (change.kind == Change.Kind.SIZE) {
+                TreeEvents.get().resized(this);
+            } else if (change.kind == Change.Kind.DECOR) {
                 TreeEvents.get().dressed(this, Decor.Kind.byId(change.hook), !"off".equals(change.from), change.player);
             } else {
                 TreeEvents.get().changed(this, before, change);
@@ -226,9 +250,11 @@ public final class FirTreeBlockEntity extends BlockEntity {
         return super.triggerEvent(id, param);
     }
 
-    /** The tree reaches past its stand block: a block and a half each way and three blocks up, ornaments included. */
+    /** The tree reaches past its stand block: out as far as its branches and up as far as it is tall, ornaments included. */
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.getX() - 1.5, worldPosition.getY() - 0.2, worldPosition.getZ() - 1.5,
-                worldPosition.getX() + 2.5, worldPosition.getY() + 3.3, worldPosition.getZ() + 2.5);
+        int blocks = size().blocks;
+        double out = 0.5 + blocks / 3.0;
+        return new AABB(worldPosition.getX() - out, worldPosition.getY() - 0.2, worldPosition.getZ() - out,
+                worldPosition.getX() + 1.0 + out, worldPosition.getY() + blocks + 0.3, worldPosition.getZ() + 1.0 + out);
     }
 }

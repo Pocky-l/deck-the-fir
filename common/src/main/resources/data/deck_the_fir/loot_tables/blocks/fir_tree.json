@@ -13,6 +13,7 @@
               "source": "block_entity",
               "ops": [
                 {"source": "Seed", "target": "BlockEntityTag.Seed", "op": "replace"},
+                {"source": "Size", "target": "BlockEntityTag.Size", "op": "replace"},
                 {"source": "Ornaments", "target": "BlockEntityTag.Ornaments", "op": "replace"},
                 {"source": "Decor", "target": "BlockEntityTag.Decor", "op": "replace"}
               ]

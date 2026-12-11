@@ -7,6 +7,8 @@ import org.slf4j.Logger;
 
 import com.pockyl.deck_the_fir.registry.ModContent;
 import com.pockyl.deck_the_fir.station.FirStation;
+import com.pockyl.deck_the_fir.tree.FirSize;
+import com.pockyl.deck_the_fir.tree.FirTreeItem;
 
 import java.nio.file.Path;
 
@@ -30,7 +32,13 @@ public final class DeckTheFir {
 
     /** The mod's items in the shared creative tab. */
     public static void fillTab(CreativeModeTab.Output output) {
-        output.accept(ModContent.FIR_TREE_ITEM);
+        // The one that is crafted first, then the others from the smallest.
+        output.accept(FirTreeItem.of(FirSize.MEDIUM));
+        for (FirSize size : FirSize.values()) {
+            if (size != FirSize.MEDIUM) {
+                output.accept(FirTreeItem.of(size));
+            }
+        }
         output.accept(ModContent.STAR_TOPPER);
         ModContent.BAUBLES.forEach(output::accept);
     }
