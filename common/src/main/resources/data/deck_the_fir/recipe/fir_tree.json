@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "decorations",
+  "pattern": [
+    " L ",
+    "LSL",
+    "PWP"
+  ],
+  "key": {
+    "L": {"item": "minecraft:spruce_leaves"},
+    "S": {"item": "minecraft:spruce_sapling"},
+    "W": {"item": "minecraft:spruce_log"},
+    "P": {"item": "minecraft:spruce_planks"}
+  },
+  "result": {"id": "deck_the_fir:fir_tree"}
+}

@@ -18,9 +18,8 @@ public final class DeckTheFir {
     private DeckTheFir() {
     }
 
-    @SuppressWarnings("removal")
     public static ResourceLocation id(String path) {
-        return new ResourceLocation(MOD_ID, path);
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
     }
 
     /** Called during mod setup on both sides, with the loader's config folder. */

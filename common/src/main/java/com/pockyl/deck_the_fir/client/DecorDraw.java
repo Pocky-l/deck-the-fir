@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -677,7 +678,8 @@ final class DecorDraw {
         float r = Math.min(1.0F, (rgb >> 16 & 0xFF) / 255.0F * bright);
         float g = Math.min(1.0F, (rgb >> 8 & 0xFF) / 255.0F * bright);
         float bl = Math.min(1.0F, (rgb & 0xFF) / 255.0F * bright);
-        consumer.vertex(point.x, point.y, point.z, r, g, bl, 1.0F, u, v, OverlayTexture.NO_OVERLAY, light, normal.x, normal.y, normal.z);
+        consumer.addVertex(point.x, point.y, point.z, FastColor.ARGB32.colorFromFloat(1.0F, r, g, bl), u, v, OverlayTexture.NO_OVERLAY, light,
+                normal.x, normal.y, normal.z);
     }
 
     /**
@@ -996,6 +998,6 @@ final class DecorDraw {
             float bl, float alpha) {
         pose.transformPosition(point.set(x + right.x * across + up.x * upward, y + right.y * across + up.y * upward,
                 z + right.z * across + up.z * upward));
-        consumer.vertex(point.x, point.y, point.z).color(r, g, bl, alpha).endVertex();
+        consumer.addVertex(point.x, point.y, point.z).setColor(r, g, bl, alpha);
     }
 }

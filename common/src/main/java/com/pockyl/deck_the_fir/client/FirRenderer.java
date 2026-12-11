@@ -23,6 +23,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -301,7 +302,9 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         float back = (float) Math.toRadians(-TreeMotion.turn(facing));
         poses.last().pose().rotateY(back);
         poses.last().normal().rotateY(back);
+        // From 1.21 the camera's own axes are x right, z to the eye.
         poses.mulPose(camera.rotation());
+        poses.mulPose(Axis.YP.rotationDegrees(180.0F));
     }
 
     /*
@@ -351,7 +354,7 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
 
     private void glowVertex(VertexConsumer consumer, Matrix4f pose, float x, float y, float r, float g, float b, float a) {
         pose.transformPosition(point.set(x, y, 0.0F));
-        consumer.vertex(point.x, point.y, point.z).color(r, g, b, a).endVertex();
+        consumer.addVertex(point.x, point.y, point.z).setColor(r, g, b, a);
     }
 
     private void drawTree(TreeMotion motion, PoseStack poses, VertexConsumer consumer, boolean detail) {
@@ -375,7 +378,7 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
                 float shift = quad.normal().y() > 0.0F ? snow : 0.0F;
                 for (int i = 0; i < 4; i++) {
                     combined.transformPosition(point.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]));
-                    consumer.vertex(point.x, point.y, point.z, 1.0F, 1.0F, 1.0F, 1.0F, uv[i * 2], uv[i * 2 + 1] + shift,
+                    consumer.addVertex(point.x, point.y, point.z, 0xFFFFFFFF, uv[i * 2], uv[i * 2 + 1] + shift,
                             OverlayTexture.NO_OVERLAY, light, normal.x, normal.y, normal.z);
                 }
             }
@@ -420,7 +423,7 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
 
     private void threadVertex(Matrix4f pose, VertexConsumer consumer, float x, float y, float z, int light) {
         pose.transformPosition(point.set(x, y, z));
-        consumer.vertex(point.x, point.y, point.z, 1.0F, 1.0F, 1.0F, 1.0F, 0.5F, 0.5F, OverlayTexture.NO_OVERLAY, light,
+        consumer.addVertex(point.x, point.y, point.z, 0xFFFFFFFF, 0.5F, 0.5F, OverlayTexture.NO_OVERLAY, light,
                 normal.x, normal.y, normal.z);
     }
 
@@ -502,6 +505,11 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
     @Override
     public boolean shouldRenderOffScreen(FirTreeBlockEntity tree) {
         return true;
+    }
+
+    /** Culls by the tree's own box on NeoForge; Fabric never culls this renderer by one. */
+    public AABB getRenderBoundingBox(FirTreeBlockEntity tree) {
+        return tree.getRenderBoundingBox();
     }
 
     @Override

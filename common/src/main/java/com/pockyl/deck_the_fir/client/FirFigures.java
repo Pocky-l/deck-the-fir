@@ -114,7 +114,7 @@ final class FirFigures {
             }
             look(moment);
             float left = Math.min(moment.seconds(), 0.1F);
-            stage.clock = (level.getGameTime() + Minecraft.getInstance().getFrameTime()) / 20.0 - left;
+            stage.clock = (level.getGameTime() + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true)) / 20.0 - left;
             while (left > 0.0F) {
                 float step = Math.min(left, 0.025F);
                 stage.update(step);

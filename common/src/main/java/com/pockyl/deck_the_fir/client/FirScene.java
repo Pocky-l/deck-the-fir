@@ -46,7 +46,7 @@ final class FirScene {
             nodes.add(hookNode(i));
         }
         SceneDefinition scene = SceneDefinition.CODEC.parse(JsonOps.INSTANCE, json)
-                .getOrThrow(false, error -> DeckTheFir.LOGGER.error("The fir's scene is broken: {}", error));
+                .getOrThrow(error -> new IllegalStateException("The fir's scene is broken: " + error));
         DiegesisClient.registerScene(FirStation.ID, scene);
     }
 

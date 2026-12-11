@@ -12,7 +12,7 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
     // The API is in Diegesis' common jar, in Mojang names like this project; the Fabric jar of the library plays in
-    // the playtest client (playtest-1.20.1-fabric).
+    // the playtest client (playtest-1.21.1-fabric).
     compileOnly "com.pockyl.diegesis:common:${diegesis_version}"
 }
 
@@ -39,7 +39,7 @@ configurations {
 dependencies {
     gameTestMods "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
     // Not in the fabric-api jar: the module that runs the tests (the version fabric-api's POM names).
-    gameTestMods 'net.fabricmc.fabric-api:fabric-gametest-api-v1:1.2.15+1802ada577'
+    gameTestMods 'net.fabricmc.fabric-api:fabric-gametest-api-v1:2.0.5+6fc22b9919'
 }
 
 // The game tests of common on a production Fabric server with the release jars of this mod and Diegesis:
@@ -49,7 +49,11 @@ tasks.register('runGameTest', net.fabricmc.loom.task.prod.ServerProductionRunTas
     dependsOn gradle.includedBuild('diegesis').task(':fabric:remapJar')
     mods.from(tasks.named('remapJar'))
     mods.from(configurations.gameTestMods)
-    mods.from(file("../../diegesis/fabric/build/libs/diegesis-fabric-${minecraft_version}-${diegesis_version}.jar"))
+    // The Diegesis jar this line builds: diegesis_version is the oldest it accepts, not the one in build/libs.
+    mods.from(fileTree('../../diegesis/fabric/build/libs') {
+        include "diegesis-fabric-${minecraft_version}-*.jar"
+        exclude '*-sources.jar'
+    })
     installerVersion = '1.1.0'
     jvmArgs.add('-Dfabric-api.gametest')
     runDir = file('run-gametest')

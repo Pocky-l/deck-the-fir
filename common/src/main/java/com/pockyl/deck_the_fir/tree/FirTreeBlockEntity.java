@@ -1,6 +1,9 @@
 package com.pockyl.deck_the_fir.tree;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
@@ -10,6 +13,7 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -163,25 +167,25 @@ public final class FirTreeBlockEntity extends BlockEntity {
     // --- Saving and syncing ------------------------------------------------------------------------------------------
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
         tag.putLong(SEED, seed);
-        tag.put(Ornaments.TAG, ornaments.save());
+        tag.put(Ornaments.TAG, ornaments.save(registries));
         tag.put(Decor.TAG, decor.save());
     }
 
     @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
+    public void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
         Ornaments before = null;
         if (loadedOnce && level != null && level.isClientSide) {
             before = new Ornaments();
-            before.load(ornaments.save(), model());
+            before.load(ornaments.save(registries), model(), registries);
         }
         if (tag.contains(SEED)) {
             seed = tag.getLong(SEED);
         }
-        ornaments.load(tag.getList(Ornaments.TAG, Tag.TAG_COMPOUND), model());
+        ornaments.load(tag.getList(Ornaments.TAG, Tag.TAG_COMPOUND), model(), registries);
         if (tag.contains(Decor.TAG)) {
             decor.load(tag.getCompound(Decor.TAG));
         }
@@ -203,9 +207,20 @@ public final class FirTreeBlockEntity extends BlockEntity {
         }
     }
 
+    /** The tree's item carries the whole tree: what its loot table copies, and what placing it reads back. */
     @Override
-    public CompoundTag getUpdateTag() {
-        CompoundTag tag = saveWithoutMetadata();
+    protected void collectImplicitComponents(DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        if (level != null) {
+            CompoundTag tag = saveCustomOnly(level.registryAccess());
+            BlockEntity.addEntityType(tag, getType());
+            components.set(DataComponents.BLOCK_ENTITY_DATA, CustomData.of(tag));
+        }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = saveWithoutMetadata(registries);
         tag.put(CHANGE, change.save());
         return tag;
     }

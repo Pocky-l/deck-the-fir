@@ -10,6 +10,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -55,7 +56,7 @@ public final class FirTests {
     /** Places a tree from {@code stack} on a stone floor, the placer looking north. */
     private static FirTreeBlockEntity place(GameTestHelper helper, ItemStack stack) {
         helper.setBlock(FLOOR, Blocks.STONE);
-        Player player = helper.makeMockPlayer();
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
         player.setYRot(180.0F);
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         BlockPos floor = helper.absolutePos(FLOOR);
@@ -151,7 +152,7 @@ public final class FirTests {
      */
     public static void dressedBySettings(GameTestHelper helper) {
         FirTreeBlockEntity tree = place(helper, new ItemStack(ModContent.FIR_TREE_ITEM));
-        Player player = helper.makeMockPlayer();
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
         CompoundTag wild = new CompoundTag();
         wild.putInt("Id", 7);
         wild.putString("Kind", "lights");
@@ -292,7 +293,7 @@ public final class FirTests {
      */
     public static void hangFromCursorAndTakeBack(GameTestHelper helper) {
         FirTreeBlockEntity tree = place(helper, new ItemStack(ModContent.FIR_TREE_ITEM));
-        Player player = helper.makeMockPlayer();
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COOKIE, 5));
         String hook = firstHook();
         FirLogic.act(tree, player, FirStation.HANG, hookData(hook));
@@ -314,7 +315,7 @@ public final class FirTests {
     /** A swap hangs one of the cursor's stack and gives the old one back; with an empty cursor it changes nothing. */
     public static void cursorOnlyAndSwap(GameTestHelper helper) {
         FirTreeBlockEntity tree = place(helper, new ItemStack(ModContent.FIR_TREE_ITEM));
-        Player player = helper.makeMockPlayer();
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.APPLE, 2));
         player.containerMenu.setCarried(new ItemStack(Items.GOLD_NUGGET, 2));
         String hook = firstHook();
@@ -335,7 +336,7 @@ public final class FirTests {
     /** An ornament moved to a free hook leaves its old one; a taken hook refuses it. */
     public static void moveToFreeHook(GameTestHelper helper) {
         FirTreeBlockEntity tree = place(helper, new ItemStack(ModContent.FIR_TREE_ITEM));
-        Player player = helper.makeMockPlayer();
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
         List<String> hooks = tree.model().hooks().stream().map(FirModel.Hook::id).toList();
         tree.hang(hooks.get(0), new ItemStack(Items.APPLE), null);
         tree.hang(hooks.get(2), new ItemStack(Items.COOKIE), null);
@@ -353,13 +354,13 @@ public final class FirTests {
     /** What a client is sent shows the same ornaments and tells what changed last, by whom. */
     public static void clientsSeeTheSameList(GameTestHelper helper) {
         FirTreeBlockEntity tree = place(helper, new ItemStack(ModContent.FIR_TREE_ITEM));
-        Player player = helper.makeMockPlayer();
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
         List<String> hooks = tree.model().hooks().stream().map(FirModel.Hook::id).toList();
         tree.hang(hooks.get(3), new ItemStack(Items.LANTERN), player);
         tree.hang("top", new ItemStack(Items.NETHER_STAR), player);
-        CompoundTag sent = tree.getUpdateTag();
+        CompoundTag sent = tree.getUpdateTag(helper.getLevel().registryAccess());
         FirTreeBlockEntity seen = new FirTreeBlockEntity(tree.getBlockPos(), tree.getBlockState());
-        seen.load(sent);
+        seen.loadWithComponents(sent, helper.getLevel().registryAccess());
         helper.assertTrue(seen.ornaments().all().keySet().equals(tree.ornaments().all().keySet()), "The client sees other hooks taken");
         helper.assertTrue(seen.ornaments().get("top").is(Items.NETHER_STAR), "The client sees no star");
         FirTreeBlockEntity.Change last = seen.lastChange();

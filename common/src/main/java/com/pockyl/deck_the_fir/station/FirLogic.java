@@ -39,7 +39,7 @@ public final class FirLogic implements StationLogic {
                 ItemStack source = selection(player);
                 if (!source.isEmpty() && tree.ornaments().has(hook)) {
                     ItemStack old = tree.ornaments().get(hook);
-                    if (!ItemStack.isSameItemSameTags(old, source)) {
+                    if (!ItemStack.isSameItemSameComponents(old, source)) {
                         tree.ornaments().remove(hook);
                         tree.hang(hook, source, player);
                         source.shrink(1);

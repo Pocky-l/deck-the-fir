@@ -388,7 +388,7 @@ final class Decorating implements StationBehavior {
     }
 
     private void swap(FirTreeBlockEntity tree, TreeMotion motion, String hook, ItemStack selection) {
-        if (ItemStack.isSameItemSameTags(tree.ornaments().get(hook), selection)) {
+        if (ItemStack.isSameItemSameComponents(tree.ornaments().get(hook), selection)) {
             return;
         }
         FirModel.Hook at = model.hook(hook);

@@ -1,5 +1,6 @@
 package com.pockyl.deck_the_fir.tree;
 
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -71,25 +72,25 @@ public final class Ornaments {
         return Math.min(14, Math.round(glow * 2.5F));
     }
 
-    public ListTag save() {
+    public ListTag save(HolderLookup.Provider registries) {
         ListTag list = new ListTag();
         byHook.forEach((hook, stack) -> {
             CompoundTag entry = new CompoundTag();
             entry.putString(HOOK, hook);
-            entry.put(ITEM, stack.save(new CompoundTag()));
+            entry.put(ITEM, stack.save(registries));
             list.add(entry);
         });
         return list;
     }
 
     /** Reads what hangs on {@code model}'s hooks; what hung on a hook it does not have moves to a free one. */
-    public void load(ListTag list, FirModel model) {
+    public void load(ListTag list, FirModel model, HolderLookup.Provider registries) {
         byHook.clear();
         java.util.List<ItemStack> homeless = new java.util.ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
             CompoundTag entry = list.getCompound(i);
             String hook = entry.getString(HOOK);
-            ItemStack stack = ItemStack.of(entry.getCompound(ITEM));
+            ItemStack stack = ItemStack.parseOptional(registries, entry.getCompound(ITEM));
             if (stack.isEmpty()) {
                 continue;
             }

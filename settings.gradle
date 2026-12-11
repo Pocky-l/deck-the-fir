@@ -15,9 +15,9 @@ plugins {
 
 rootProject.name = 'deck_the_fir'
 
-// common: the tree, its ornaments, the scene and the assets, compiled against plain Minecraft and the Diegesis API; forge /
+// common: the tree, its ornaments, the scene and the assets, compiled against plain Minecraft and the Diegesis API; neoforge /
 // fabric: the loader glue. Each loader project compiles the common sources into its own jar.
-include 'common', 'forge', 'fabric'
+include 'common', 'neoforge', 'fabric'
 
 // The Diegesis library comes from its working copy while both are developed together.
 includeBuild('../diegesis')

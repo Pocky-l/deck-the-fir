@@ -1,5 +1,6 @@
 package com.pockyl.deck_the_fir.tree;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.LivingEntity;
@@ -40,9 +41,16 @@ public final class FirTreeBlock extends HorizontalDirectionalBlock implements En
     private static final VoxelShape MIDDLE_SHAPE = Block.box(2, 0, 2, 14, 16, 14);
     private static final VoxelShape TOP_SHAPE = Block.box(4, 0, 4, 12, 15, 12);
 
+    private static final MapCodec<FirTreeBlock> CODEC = simpleCodec(FirTreeBlock::new);
+
     public FirTreeBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PART, TreePart.BASE).setValue(LIGHT, 0));
+    }
+
+    @Override
+    protected MapCodec<FirTreeBlock> codec() {
+        return CODEC;
     }
 
     @Override
@@ -105,7 +113,7 @@ public final class FirTreeBlock extends HorizontalDirectionalBlock implements En
     }
 
     @Override
-    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide && player.isCreative()) {
             // As a door's lower half: in creative mode the stand block goes without a drop, whichever block was hit.
             BlockPos base = base(pos, state);
@@ -114,7 +122,7 @@ public final class FirTreeBlock extends HorizontalDirectionalBlock implements En
                 level.levelEvent(player, 2001, base, Block.getId(level.getBlockState(pos)));
             }
         }
-        super.playerWillDestroy(level, pos, state, player);
+        return super.playerWillDestroy(level, pos, state, player);
     }
 
     @Override

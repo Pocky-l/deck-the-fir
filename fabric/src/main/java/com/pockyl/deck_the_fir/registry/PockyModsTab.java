@@ -17,11 +17,10 @@ import java.util.function.Supplier;
 /**
  * The shared "Pocky Mods" creative tab on Fabric. Every mod of the author ships this same class: the first one to load
  * registers the tab, the others find it already registered, and each adds its own items. No common library is needed.
- * Keep this file identical across Fabric mods; the Forge twin does the same through Forge's events.
+ * Keep this file identical across Fabric mods; the NeoForge twin does the same through NeoForge's events.
  */
 public final class PockyModsTab {
-    @SuppressWarnings("removal")
-    public static final ResourceLocation ID = new ResourceLocation("pockymods", "pocky_mods");
+    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("pockymods", "pocky_mods");
     public static final ResourceKey<CreativeModeTab> KEY = ResourceKey.create(Registries.CREATIVE_MODE_TAB, ID);
 
     private PockyModsTab() {
