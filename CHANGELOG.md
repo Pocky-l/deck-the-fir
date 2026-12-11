@@ -19,13 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   drag it to move it to another branch, click it with something else on the cursor to swap the two.
 - Walk round the tree with A and D or by dragging, go up and down it with W and S, coming nearer as the tree narrows to
   its top; zoom in with the wheel.
-- Dress the tree from the ribbon at the right edge: add string lights, tinsel, beads, tinsel rain and snow, as many
+- Click the red bauble at the right edge for the dressing box: add string lights, tinsel, beads, tinsel rain and snow, as many
   strings as you like, each in its own colours. Choose how each is laid (a spiral, swags, strands from the top, on the
   branch ends), how much of it, which part of the tree it covers, and how the lights play: steady, twinkling, chasing,
   breathing or blinking in turns. They cost nothing, grow over the tree as you add them and wind back as you take them
   off; point at one in the list and it lights up on the tree; a step back undoes a change.
 - String lights light up the room. A new tree is bare, ready for your own dress.
-- Five ready dresses on the panel's ribbon, one click each: classic red and gold, Nordic white and silver with snow, candy
+- Five ready dresses on the box's first page, one click each: classic red and gold, Nordic white and silver with snow, candy
   cane, Victorian gold and wine, and rainbow; and the bare tree.
 - You see yourself at the tree, always whole: click a branch and the ornament shows on it see-through while you carry it
   there in your hand, bow to a low branch or stretch on tiptoe for a high one, a little short at first, and hang it. It
