@@ -1,16 +1,12 @@
 package com.pockyl.deck_the_fir.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.FastColor;
-import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -46,10 +42,25 @@ final class DecorDraw {
     private static final float UNWIND = 0.7F;
     /** Pixels between two samples of a draped line. */
     private static final float STEP = 1.1F;
+    /** Under this many screen pixels to a model pixel the draped lines are sampled half as close, and rain hangs straight. */
+    private static final float COARSE = 2.0F;
+    /** Screen pixels a bead must be across to be a round ball rather than a little box. */
+    private static final float ROUND_BEAD = 4.0F;
+    /** Screen pixels a model pixel must take for the bulbs' sockets to show. */
+    private static final float SOCKETS = 2.5F;
     private static final int WIRE = 0x1F3A1C;
     /** The bulbs' sockets: the wire's green, a step lighter, so they show against the needles. */
     private static final int SOCKET = 0x30502A;
     private static final int GLOW_SEGMENTS = 8;
+    private static final float[] GLOW_COS = new float[GLOW_SEGMENTS + 1];
+    private static final float[] GLOW_SIN = new float[GLOW_SEGMENTS + 1];
+
+    static {
+        for (int i = 0; i <= GLOW_SEGMENTS; i++) {
+            GLOW_COS[i] = (float) Math.cos(Math.PI * 2.0 * i / GLOW_SEGMENTS);
+            GLOW_SIN[i] = (float) Math.sin(Math.PI * 2.0 * i / GLOW_SEGMENTS);
+        }
+    }
 
     private DecorDraw() {
     }
@@ -449,6 +460,9 @@ final class DecorDraw {
     private static final Quaternionf back = new Quaternionf();
     /** The light of the tree's three blocks, bottom to top, for the frame being drawn. */
     private static int[] parts = new int[3];
+    /** Screen pixels a model pixel takes, and whether the eye is where the frame is seen from ({@link QuadBatch#fromEye}). */
+    private static float sharp;
+    private static boolean fromEye;
     /** The bulbs of the frame: x, y, z and number each. */
     private static float[] bulbs = new float[4 * 256];
     private static int bulbCount;
@@ -479,10 +493,10 @@ final class DecorDraw {
     /**
      * Draws the tree's decorations; the pose is in the model's pixels. {@code lights} is the light of the tree's three
      * blocks, {@code glows} how strongly glows shine (dimmer by day), {@code detail} false for a far tree, which goes
-     * without beads and rain.
+     * without beads and rain; {@code sharpness} is how many screen pixels one of the model takes.
      */
     static void draw(FirTreeBlockEntity tree, TreeMotion motion, PoseStack poses, MultiBufferSource buffers, int[] lights, float glows,
-            boolean detail, Direction facing, Camera camera) {
+            boolean detail, float sharpness, Direction facing, Camera camera) {
         // Set again by the snow below each frame, so it goes with the snow (drawn from it on the next frame).
         motion.snowy.clear();
         Shapes shapes = motion.decor;
@@ -493,8 +507,10 @@ final class DecorDraw {
         parts = lights;
         float time = motion.time;
         cameraAxes(camera, facing);
+        sharp = sharpness;
+        fromEye = QuadBatch.fromEye();
         Matrix4f pose = poses.last().pose();
-        Matrix3f normal3 = poses.last().normal();
+        poses.last().normal().transform(normal.set(0.0F, 1.0F, 0.0F));
         for (Decor.Kind kind : ORDER) {
             for (Built built : shapes.built.values()) {
                 if (built.piece.kind() != kind) {
@@ -504,24 +520,31 @@ final class DecorDraw {
                 float grown = built.grown(time);
                 // The one the panel's cursor is over shines out, so the player sees which it is.
                 int light = piece.id() == highlight ? LightTexture.FULL_BRIGHT : lights[0];
+                if (kind == Decor.Kind.SNOW) {
+                    drawSnow(motion, built.snow, grown);
+                    continue;
+                }
                 // Asked again for every decoration: the lights' glow is another buffer, which may end this one's batch.
-                VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
+                QuadBatch.model(buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE)));
+                QuadBatch.normal(normal);
                 switch (kind) {
-                    case SNOW -> drawSnow(motion, built.snow, grown);
                     case RAIN -> {
                         if (detail) {
-                            drawRain(motion, consumer, pose, normal3, light, built.rain, piece, grown, time);
+                            drawRain(motion, pose, light, built.rain, piece, grown, time);
                         }
                     }
-                    case GARLAND -> drawTinsel(motion, consumer, pose, normal3, light, built.paths, piece, grown, time);
+                    case GARLAND -> drawTinsel(motion, pose, light, built.paths, piece, grown, time);
                     case BEADS -> {
                         if (detail) {
-                            drawBeads(motion, consumer, pose, normal3, light, built.paths, piece, grown);
+                            drawBeads(motion, pose, light, built.paths, piece, grown);
                         }
                     }
-                    case LIGHTS -> drawLights(motion, buffers, consumer, pose, normal3, light, built.paths, built.bulbs, piece, grown, time,
+                    case LIGHTS -> drawLights(motion, buffers, pose, light, built.paths, built.bulbs, piece, grown, time,
                             piece.id() == highlight ? 1.0F : glows);
+                    default -> {
+                    }
                 }
+                QuadBatch.end();
             }
         }
     }
@@ -547,6 +570,7 @@ final class DecorDraw {
             Anchor anchor = path.anchors[i];
             motion.pose.matrix(motion.pose.model().bones().get(anchor.bone())).transformPosition(path.at[i].set(anchor.local()));
         }
+        float step = sharp < COARSE ? STEP * 2.0F : STEP;
         int spans = path.closed ? n : n - 1;
         int count = 0;
         float arc = 0.0F;
@@ -554,7 +578,7 @@ final class DecorDraw {
             Vector3f from = path.at[i];
             Vector3f to = path.at[(i + 1) % n];
             float length = from.distance(to);
-            int steps = Math.max(2, (int) Math.ceil(length / STEP));
+            int steps = Math.max(2, (int) Math.ceil(length / step));
             boolean last = i == spans - 1;
             for (int j = 0; j <= (last ? steps : steps - 1); j++) {
                 float s = j / (float) steps;
@@ -629,24 +653,22 @@ final class DecorDraw {
      * A ribbon along the samples, in {@code planes} planes round the line (2: crossed, 3: a star), {@code width} pixels across;
      * {@code colour} gives each piece its colour and brightness.
      */
-    private static void ribbon(VertexConsumer consumer, Matrix4f pose, Matrix3f normal3, int count, int planes, float width,
-            float u0, float uPerPixel, float v0, float v1, int light, PieceColour colour) {
+    private static void ribbon(Matrix4f pose, int count, int planes, float width, float u0, float uPerPixel, float v0, float v1, int light,
+            PieceColour colour) {
         float half = width / 2.0F;
-        normal3.transform(normal.set(0.0F, 1.0F, 0.0F));
         for (int k = 0; k < planes; k++) {
             float angle = (float) (Math.PI * k / planes);
             float cos = (float) Math.cos(angle);
             float sin = (float) Math.sin(angle);
             for (int i = 0; i + 1 < count; i++) {
-                int rgb = colour.at(i, k);
-                float bright = colour.brightness(i, k);
+                int shade = QuadBatch.colour(colour.at(i, k), colour.brightness(i, k));
                 // The texture does not repeat: each piece takes its own stretch of the strip, wrapped by hand.
                 float ua = uPerPixel == 0.0F ? u0 : (arcs[i] * uPerPixel + k * 0.3F) % 1.0F;
                 float ub = uPerPixel == 0.0F ? u0 : Math.min(1.0F, ua + (arcs[i + 1] - arcs[i]) * uPerPixel);
-                corner(consumer, pose, i, cos, sin, -half, ua, v0, rgb, bright, light);
-                corner(consumer, pose, i, cos, sin, half, ua, v1, rgb, bright, light);
-                corner(consumer, pose, i + 1, cos, sin, half, ub, v1, rgb, bright, light);
-                corner(consumer, pose, i + 1, cos, sin, -half, ub, v0, rgb, bright, light);
+                corner(pose, i, cos, sin, -half, ua, v0, shade, light);
+                corner(pose, i, cos, sin, half, ua, v1, shade, light);
+                corner(pose, i + 1, cos, sin, half, ub, v1, shade, light);
+                corner(pose, i + 1, cos, sin, -half, ub, v0, shade, light);
             }
         }
     }
@@ -660,26 +682,21 @@ final class DecorDraw {
         }
     }
 
-    private static void corner(VertexConsumer consumer, Matrix4f pose, int i, float cos, float sin, float off, float u, float v, int rgb,
-            float bright, int light) {
+    private static void corner(Matrix4f pose, int i, float cos, float sin, float off, float u, float v, int shade, int light) {
         float nx = sides[i * 3] * cos + others[i * 3] * sin;
         float ny = sides[i * 3 + 1] * cos + others[i * 3 + 1] * sin;
         float nz = sides[i * 3 + 2] * cos + others[i * 3 + 2] * sin;
-        vertex(consumer, pose, samples[i * 3] + nx * off, samples[i * 3 + 1] + ny * off, samples[i * 3 + 2] + nz * off, rgb, bright, u, v, light);
+        vertex(pose, samples[i * 3] + nx * off, samples[i * 3 + 1] + ny * off, samples[i * 3 + 2] + nz * off, shade, u, v, light);
     }
 
-    private static void vertex(VertexConsumer consumer, Matrix4f pose, float x, float y, float z, int rgb, float bright, float u, float v,
-            int light) {
-        if (light != LightTexture.FULL_BRIGHT) {
-            // Each of the tree's blocks has its own light: under a roof edge the top is darker than the foot.
-            light = parts[Math.max(0, Math.min(2, (int) (y / 16.0F)))];
-        }
+    private static void vertex(Matrix4f pose, float x, float y, float z, int shade, float u, float v, int light) {
         pose.transformPosition(point.set(x, y, z));
-        float r = Math.min(1.0F, (rgb >> 16 & 0xFF) / 255.0F * bright);
-        float g = Math.min(1.0F, (rgb >> 8 & 0xFF) / 255.0F * bright);
-        float bl = Math.min(1.0F, (rgb & 0xFF) / 255.0F * bright);
-        consumer.addVertex(point.x, point.y, point.z, FastColor.ARGB32.colorFromFloat(1.0F, r, g, bl), u, v, OverlayTexture.NO_OVERLAY, light,
-                normal.x, normal.y, normal.z);
+        QuadBatch.vertex(point.x, point.y, point.z, shade, u, v, lightAt(y, light));
+    }
+
+    /** The light at {@code y} model pixels up the tree: each of its blocks has its own (under a roof edge the top is darker than the foot). */
+    private static int lightAt(float y, int light) {
+        return light == LightTexture.FULL_BRIGHT ? light : parts[Math.max(0, Math.min(2, (int) (y / 16.0F)))];
     }
 
     /**
@@ -689,32 +706,74 @@ final class DecorDraw {
     private static final float[] FACE_SHADE = {0.86F, 0.86F, 0.86F, 0.86F, 1.0F, 0.6F};
 
     /**
-     * A small box round {@code (x, y, z)}, every face showing the sprite at {@code [u0, v0, u1, v1]} (texture pixels);
+     * A small box round {@code (x, y, z)}, every face the eye can see showing the sprite at {@code [u0, v0, u1, v1]} (texture pixels);
      * {@code shaded}: lighter on top and darker underneath (things lit from outside), else even (glass lit from inside).
      */
-    private static void box(VertexConsumer consumer, Matrix4f pose, float x, float y, float z, float hx, float hy, float hz,
-            float u0, float v0, float u1, float v1, int rgb, float bright, int light, boolean shaded) {
-        float a0 = u0 / TEX;
-        float b0 = v0 / TEX;
-        float a1 = u1 / TEX;
-        float b1 = v1 / TEX;
-        float[][] faces = {
-                {-1, -1, -1, -1, 1, -1, 1, 1, -1, 1, -1, -1},
-                {-1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1},
-                {-1, -1, -1, -1, -1, 1, -1, 1, 1, -1, 1, -1},
-                {1, -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1},
-                {-1, 1, -1, -1, 1, 1, 1, 1, 1, 1, 1, -1},
-                {-1, -1, -1, 1, -1, -1, 1, -1, 1, -1, -1, 1},
-        };
-        float[] us = {a0, a0, a1, a1};
-        float[] vs = {b1, b0, b0, b1};
-        for (int f = 0; f < faces.length; f++) {
-            float[] face = faces[f];
-            float lit = shaded ? bright * FACE_SHADE[f] : bright;
+    private static void box(Matrix4f pose, float x, float y, float z, float hx, float hy, float hz, float u0, float v0, float u1, float v1,
+            int rgb, float bright, int light, boolean shaded) {
+        pose.transformPosition(point.set(x, y, z));
+        float px = point.x;
+        float py = point.y;
+        float pz = point.z;
+        // Half the box along each of its own axes, as the eye sees it.
+        float ax = pose.m00() * hx;
+        float ay = pose.m01() * hx;
+        float az = pose.m02() * hx;
+        float bx = pose.m10() * hy;
+        float by = pose.m11() * hy;
+        float bz = pose.m12() * hy;
+        float cx = pose.m20() * hz;
+        float cy = pose.m21() * hz;
+        float cz = pose.m22() * hz;
+        int shown = ALL_FACES;
+        if (fromEye) {
+            float slack = FirRenderer.EDGE_ON * (float) Math.sqrt(px * px + py * py + pz * pz);
+            shown = sides(px * cx + py * cy + pz * cz, cx * cx + cy * cy + cz * cz, slack)
+                    | sides(px * ax + py * ay + pz * az, ax * ax + ay * ay + az * az, slack) << 2
+                    | Integer.reverse(sides(px * bx + py * by + pz * bz, bx * bx + by * by + bz * bz, slack)) >>> 30 << 4;
+        }
+        for (int i = 0; i < 8; i++) {
+            float sx = (i & 1) == 0 ? -1.0F : 1.0F;
+            float sy = (i & 2) == 0 ? -1.0F : 1.0F;
+            float sz = (i & 4) == 0 ? -1.0F : 1.0F;
+            corners[i * 3] = px + ax * sx + bx * sy + cx * sz;
+            corners[i * 3 + 1] = py + ay * sx + by * sy + cy * sz;
+            corners[i * 3 + 2] = pz + az * sx + bz * sy + cz * sz;
+        }
+        int low = lightAt(y - hy, light);
+        int high = lightAt(y + hy, light);
+        for (int f = 0; f < 6; f++) {
+            if ((shown >> f & 1) == 0) {
+                continue;
+            }
+            int shade = QuadBatch.colour(rgb, shaded ? bright * FACE_SHADE[f] : bright);
             for (int c = 0; c < 4; c++) {
-                vertex(consumer, pose, x + face[c * 3] * hx, y + face[c * 3 + 1] * hy, z + face[c * 3 + 2] * hz, rgb, lit, us[c], vs[c], light);
+                int at = FACES[f * 4 + c];
+                QuadBatch.vertex(corners[at * 3], corners[at * 3 + 1], corners[at * 3 + 2], shade, (c < 2 ? u0 : u1) / TEX,
+                        (c == 1 || c == 2 ? v0 : v1) / TEX, (at & 2) == 0 ? low : high);
             }
         }
+    }
+
+    private static final int ALL_FACES = 0x3F;
+    /** Each face of a box by its corners ({@link #corners}; x, y and z of a corner up by its bits 1, 2 and 4), in {@link #FACE_SHADE}'s order. */
+    private static final int[] FACES = {
+            0, 2, 3, 1,
+            4, 5, 7, 6,
+            0, 4, 6, 2,
+            1, 3, 7, 5,
+            2, 6, 7, 3,
+            0, 1, 5, 4,
+    };
+    private static final float[] corners = new float[8 * 3];
+
+    /**
+     * Which of a box's two sides across one of its axes the eye can see: bit 0 the lower one, bit 1 the upper one. {@code along}
+     * is how far the box lies along the half axis, {@code square} the half axis squared.
+     */
+    private static int sides(float along, float square, float slack) {
+        float near = square - slack * (float) Math.sqrt(square);
+        return (near < along ? 1 : 0) | (near < -along ? 2 : 0);
     }
 
     // --- The kinds -------------------------------------------------------------------------------------------------------
@@ -724,26 +783,25 @@ final class DecorDraw {
         return Decor.PALETTE[colours[Math.floorMod(i, colours.length)]];
     }
 
-    private static void drawTinsel(TreeMotion motion, VertexConsumer consumer, Matrix4f pose, Matrix3f normal3, int light, List<Path> paths,
-            Decor.Piece layer, float grown, float time) {
+    private static void drawTinsel(TreeMotion motion, Matrix4f pose, int light, List<Path> paths, Decor.Piece layer, float grown, float time) {
         float width = 0.9F + layer.amount() * 0.45F;
         tinselLayer = layer;
         tinselTime = time;
         for (Path path : paths) {
             int count = sample(path, motion, grown);
-            ribbon(consumer, pose, normal3, count, 3, width, 0.0F, 1.4F / TEX, 0.0F, 8.0F / TEX, light, TINSEL);
+            ribbon(pose, count, 3, width, 0.0F, 1.4F / TEX, 0.0F, 8.0F / TEX, light, TINSEL);
         }
     }
 
-    private static void drawBeads(TreeMotion motion, VertexConsumer consumer, Matrix4f pose, Matrix3f normal3, int light, List<Path> paths,
-            Decor.Piece layer, float grown) {
+    private static void drawBeads(TreeMotion motion, Matrix4f pose, int light, List<Path> paths, Decor.Piece layer, float grown) {
         float size = 0.5F + layer.amount() * 0.13F;
         // A string of beads, nearly touching: a chain, never a dotted line (spaced out they read as unlit bulbs).
         float gap = size * 1.25F;
         float r = size / 2.0F;
         float in = r * 0.68F;
         float mid = r * 0.72F;
-        normal3.transform(normal.set(0.0F, 1.0F, 0.0F));
+        boolean round = size * sharp >= ROUND_BEAD;
+        float plain = r * 0.86F;
         int index = 0;
         for (Path path : paths) {
             int count = sample(path, motion, grown);
@@ -751,9 +809,13 @@ final class DecorDraw {
                 // A ball: three boxes crossed along the three axes, each a little thinner the other two ways, so no two
                 // faces lie in one plane and the outline is round from every side.
                 int rgb = colour(layer, i);
-                box(consumer, pose, x, y, z, r, mid, in, 4, 8, 8, 12, rgb, 1.0F, light, true);
-                box(consumer, pose, x, y, z, in, r, mid, 4, 8, 8, 12, rgb, 1.0F, light, true);
-                box(consumer, pose, x, y, z, mid, in, r, 4, 8, 8, 12, rgb, 1.0F, light, true);
+                if (!round) {
+                    box(pose, x, y, z, plain, plain, plain, 4, 8, 8, 12, rgb, 1.0F, light, true);
+                    return;
+                }
+                box(pose, x, y, z, r, mid, in, 4, 8, 8, 12, rgb, 1.0F, light, true);
+                box(pose, x, y, z, in, r, mid, 4, 8, 8, 12, rgb, 1.0F, light, true);
+                box(pose, x, y, z, mid, in, r, 4, 8, 8, 12, rgb, 1.0F, light, true);
             });
         }
     }
@@ -786,11 +848,10 @@ final class DecorDraw {
         }
     }
 
-    private static void drawRain(TreeMotion motion, VertexConsumer consumer, Matrix4f pose, Matrix3f normal3, int light, List<Strand> rain,
-            Decor.Piece layer, float grown, float time) {
+    private static void drawRain(TreeMotion motion, Matrix4f pose, int light, List<Strand> rain, Decor.Piece layer, float grown, float time) {
         float wind = motion.weather.wind;
         float half = 0.055F;
-        normal3.transform(normal.set(0.0F, 1.0F, 0.0F));
+        boolean curled = sharp >= COARSE;
         List<FirModel.Bone> bones = motion.pose.model().bones();
         for (Strand strand : rain) {
             motion.pose.matrix(bones.get(strand.top().bone())).transformPosition(a.set(strand.top().local()));
@@ -817,17 +878,20 @@ final class DecorDraw {
             float vt = 8.0F / TEX;
             float vm = (8.0F + Math.min(8.0F, length * 0.65F)) / TEX;
             float vb = (8.0F + Math.min(16.0F, length * 1.3F)) / TEX;
+            int shade = QuadBatch.colour(rgb, bright);
             for (int plane = 0; plane < 2; plane++) {
                 float ox = plane == 0 ? half : 0.0F;
                 float oz = plane == 0 ? 0.0F : half;
-                vertex(consumer, pose, a.x - ox, a.y, a.z - oz, rgb, bright, 0.0F, vt, lit);
-                vertex(consumer, pose, a.x + ox, a.y, a.z + oz, rgb, bright, 1.0F / TEX, vt, lit);
-                vertex(consumer, pose, mx + ox, my, mz + oz, rgb, bright, 1.0F / TEX, vm, lit);
-                vertex(consumer, pose, mx - ox, my, mz - oz, rgb, bright, 0.0F, vm, lit);
-                vertex(consumer, pose, mx - ox, my, mz - oz, rgb, bright, 0.0F, vm, lit);
-                vertex(consumer, pose, mx + ox, my, mz + oz, rgb, bright, 1.0F / TEX, vm, lit);
-                vertex(consumer, pose, b.x + ox, b.y, b.z + oz, rgb, bright, 1.0F / TEX, vb, lit);
-                vertex(consumer, pose, b.x - ox, b.y, b.z - oz, rgb, bright, 0.0F, vb, lit);
+                vertex(pose, a.x - ox, a.y, a.z - oz, shade, 0.0F, vt, lit);
+                vertex(pose, a.x + ox, a.y, a.z + oz, shade, 1.0F / TEX, vt, lit);
+                if (curled) {
+                    vertex(pose, mx + ox, my, mz + oz, shade, 1.0F / TEX, vm, lit);
+                    vertex(pose, mx - ox, my, mz - oz, shade, 0.0F, vm, lit);
+                    vertex(pose, mx - ox, my, mz - oz, shade, 0.0F, vm, lit);
+                    vertex(pose, mx + ox, my, mz + oz, shade, 1.0F / TEX, vm, lit);
+                }
+                vertex(pose, b.x + ox, b.y, b.z + oz, shade, 1.0F / TEX, vb, lit);
+                vertex(pose, b.x - ox, b.y, b.z - oz, shade, 0.0F, vb, lit);
             }
         }
     }
@@ -851,8 +915,8 @@ final class DecorDraw {
         }
     }
 
-    private static void drawLights(TreeMotion motion, MultiBufferSource buffers, VertexConsumer consumer, Matrix4f pose, Matrix3f normal3,
-            int light, List<Path> paths, List<Anchor> tips, Decor.Piece layer, float grown, float time, float glows) {
+    private static void drawLights(TreeMotion motion, MultiBufferSource buffers, Matrix4f pose, int light, List<Path> paths, List<Anchor> tips,
+            Decor.Piece layer, float grown, float time, float glows) {
         float gap = LIGHT_GAPS[layer.amount() - 1];
         float size = switch (layer.shape()) {
             case Decor.CONE -> 0.42F;
@@ -864,7 +928,9 @@ final class DecorDraw {
         int index = 0;
         for (Path path : paths) {
             int count = sample(path, motion, grown);
-            ribbon(consumer, pose, normal3, count, 2, 0.22F, 12.5F / TEX, 0.0F, 8.5F / TEX, 8.5F / TEX, light, (i, k) -> WIRE);
+            if (sharp >= FirRenderer.THIN) {
+                ribbon(pose, count, 2, 0.22F, 12.5F / TEX, 0.0F, 8.5F / TEX, 8.5F / TEX, light, (i, k) -> WIRE);
+            }
             index = along(count, gap, gap * 0.5F, index, (x, y, z, i) -> addBulb(x, y - tall * 0.8F, z, i));
         }
         if (!tips.isEmpty()) {
@@ -876,7 +942,6 @@ final class DecorDraw {
                 addBulb(a.x, a.y, a.z, i);
             }
         }
-        normal3.transform(normal.set(0.0F, 1.0F, 0.0F));
         if (bulbCount > 0 && !motion.sparkleReady) {
             int n = motion.random.nextInt(bulbCount);
             motion.sparkle.set(bulbs[n * 4], bulbs[n * 4 + 1], bulbs[n * 4 + 2]);
@@ -903,34 +968,35 @@ final class DecorDraw {
             float middle = y;
             if (layer.shape() == Decor.CONE) {
                 // A cone bulb narrows to its tip: a wide upper part and a narrow one under it.
-                box(consumer, pose, x, y + tall * 0.4F, z, size, tall * 0.6F, size, 8, 8, 12, 12, rgb, glass, LightTexture.FULL_BRIGHT, false);
-                box(consumer, pose, x, y - tall * 0.6F, z, size * 0.58F, tall * 0.4F, size * 0.58F, 8, 9, 12, 12, rgb, glass,
+                box(pose, x, y + tall * 0.4F, z, size, tall * 0.6F, size, 8, 8, 12, 12, rgb, glass, LightTexture.FULL_BRIGHT, false);
+                box(pose, x, y - tall * 0.6F, z, size * 0.58F, tall * 0.4F, size * 0.58F, 8, 9, 12, 12, rgb, glass,
                         LightTexture.FULL_BRIGHT, false);
                 middle = y + tall * 0.25F;
             } else {
-                box(consumer, pose, x, y, z, size, tall, size, 8, 8, 12, 12, rgb, glass, LightTexture.FULL_BRIGHT, false);
+                box(pose, x, y, z, size, tall, size, 8, 8, 12, 12, rgb, glass, LightTexture.FULL_BRIGHT, false);
             }
-            if (layer.shape() != Decor.TINY) {
+            if (layer.shape() != Decor.TINY && sharp >= SOCKETS) {
                 // The dark socket the bulb sits in, on the wire: what makes a string of lights read as one from close by.
                 float cap = size * 0.34F;
-                box(consumer, pose, x, y + tall + cap * 0.7F, z, size * 0.62F, cap, size * 0.62F, 12, 9, 14, 11, SOCKET, 1.0F, light, true);
+                box(pose, x, y + tall + cap * 0.7F, z, size * 0.62F, cap, size * 0.62F, 12, 9, 14, 11, SOCKET, 1.0F, light, true);
             }
-            if (on > 0.4F) {
+            if (on > 0.4F && sharp >= FirRenderer.THIN) {
                 // A white-hot core on the side towards the viewer: the bulb reads as lit even by day, without its glow.
                 float core = size * 0.38F;
                 float in = size * 0.75F;
-                box(consumer, pose, x - toward.x * in, middle - toward.y * in, z - toward.z * in, core, core, core, 9, 9, 11, 11, 0xFFFFFF, on,
+                box(pose, x - toward.x * in, middle - toward.y * in, z - toward.z * in, core, core, core, 9, 9, 11, 11, 0xFFFFFF, on,
                         LightTexture.FULL_BRIGHT, false);
             }
         }
-        VertexConsumer glow = buffers.getBuffer(FirRenderTypes.GLOW_BOTH);
+        QuadBatch.end();
+        QuadBatch.glow(buffers.getBuffer(FirRenderTypes.GLOW_BOTH));
         float radius = (layer.shape() == Decor.TINY ? 2.0F : 3.2F) * (0.7F + 0.3F * glows);
         for (int n = 0; n < bulbCount; n++) {
             int i = (int) bulbs[n * 4 + 3];
             float on = lit(layer.mode(), i, time, bulbs[n * 4 + 1], front);
             if (on > 0.05F) {
                 // Well in front of the bulb: the needles round it would cut a glow drawn at its middle to a few specks.
-                disc(glow, pose, bulbs[n * 4] - toward.x * 2.4F, bulbs[n * 4 + 1] - toward.y * 2.4F, bulbs[n * 4 + 2] - toward.z * 2.4F,
+                disc(pose, bulbs[n * 4] - toward.x * 2.4F, bulbs[n * 4 + 1] - toward.y * 2.4F, bulbs[n * 4 + 2] - toward.z * 2.4F,
                         radius * (0.8F + 0.2F * on), colour(layer, i), 0.7F * on * glows);
             }
         }
@@ -976,28 +1042,21 @@ final class DecorDraw {
     }
 
     /** A soft round glow turned to the camera, in the model's space. */
-    private static void disc(VertexConsumer consumer, Matrix4f pose, float x, float y, float z, float radius, int colour, float alpha) {
-        float r = (colour >> 16 & 0xFF) / 255.0F;
-        float g = (colour >> 8 & 0xFF) / 255.0F;
-        float bl = (colour & 0xFF) / 255.0F;
-        for (int s = 0; s < GLOW_SEGMENTS; s++) {
-            double a0 = Math.PI * 2.0 * s / GLOW_SEGMENTS;
-            double a1 = Math.PI * 2.0 * (s + 1) / GLOW_SEGMENTS;
-            float c0 = (float) Math.cos(a0) * radius;
-            float s0 = (float) Math.sin(a0) * radius;
-            float c1 = (float) Math.cos(a1) * radius;
-            float s1 = (float) Math.sin(a1) * radius;
-            glow(consumer, pose, x, y, z, 0.0F, 0.0F, r, g, bl, alpha);
-            glow(consumer, pose, x, y, z, 0.0F, 0.0F, r, g, bl, alpha);
-            glow(consumer, pose, x, y, z, c1, s1, r, g, bl, 0.0F);
-            glow(consumer, pose, x, y, z, c0, s0, r, g, bl, 0.0F);
+    private static void disc(Matrix4f pose, float x, float y, float z, float radius, int rgb, float alpha) {
+        int middle = QuadBatch.glowColour(rgb, alpha);
+        int none = QuadBatch.glowColour(rgb, 0.0F);
+        // In slices two segments wide: a quad for each two.
+        for (int s = 0; s < GLOW_SEGMENTS; s += 2) {
+            glow(pose, x, y, z, 0.0F, 0.0F, middle);
+            glow(pose, x, y, z, GLOW_COS[s + 2] * radius, GLOW_SIN[s + 2] * radius, none);
+            glow(pose, x, y, z, GLOW_COS[s + 1] * radius, GLOW_SIN[s + 1] * radius, none);
+            glow(pose, x, y, z, GLOW_COS[s] * radius, GLOW_SIN[s] * radius, none);
         }
     }
 
-    private static void glow(VertexConsumer consumer, Matrix4f pose, float x, float y, float z, float across, float upward, float r, float g,
-            float bl, float alpha) {
+    private static void glow(Matrix4f pose, float x, float y, float z, float across, float upward, int colour) {
         pose.transformPosition(point.set(x + right.x * across + up.x * upward, y + right.y * across + up.y * upward,
                 z + right.z * across + up.z * upward));
-        consumer.addVertex(point.x, point.y, point.z).setColor(r, g, bl, alpha);
+        QuadBatch.glowVertex(point.x, point.y, point.z, colour);
     }
 }
