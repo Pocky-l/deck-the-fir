@@ -48,9 +48,9 @@ public final class ModContent {
                 ModSounds.TREE_HIT, SoundEvents.AZALEA_LEAVES_FALL);
         FIR_TREE = new FirTreeBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, DeckTheFir.id("fir_tree"))).mapColor(MapColor.PLANT)
                 .strength(0.8F).sound(sound)
-                .noOcclusion().dynamicShape().pushReaction(PushReaction.DESTROY)
+                .noOcclusion().dynamicShape().pushReaction(PushReaction.POPPED)
                 .isRedstoneConductor((state, level, pos) -> false).isSuffocating((state, level, pos) -> false)
-                .isViewBlocking((state, level, pos) -> false).lightLevel(state -> state.getValue(FirTreeBlock.LIGHT)));
+                .isViewBlocking((state, level, pos, nearPlane) -> false).lightLevel(state -> state.getValue(FirTreeBlock.LIGHT)));
         sink.register("fir_tree", FIR_TREE);
     }
 

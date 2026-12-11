@@ -29,7 +29,7 @@ final class SubmittedBuffers implements SceneBuffers {
         recorders.forEach((type, recorder) -> {
             if (recorder.count > 0) {
                 boolean glow = type == FirRenderTypes.GLOW || type == FirRenderTypes.GLOW_BOTH;
-                int order = glow ? 2 : type.pipeline().getColorTargetState().blendFunction().isPresent() ? 1 : 0;
+                int order = glow ? 2 : type.pipeline().getColorTargetStates().getFirst().blendFunction().isPresent() ? 1 : 0;
                 collector.order(order).submitCustomGeometry(new PoseStack(), type, (pose, buffer) -> recorder.replay(buffer));
             }
         });
@@ -101,6 +101,11 @@ final class SubmittedBuffers implements SceneBuffers {
         @Override
         public VertexConsumer setUv2(int u, int v) {
             set(7, u & 0xFFFF | v << 16);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv3(float u, float v) {
             return this;
         }
 

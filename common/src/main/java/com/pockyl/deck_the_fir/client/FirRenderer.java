@@ -167,7 +167,7 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         Direction facing = tree.getBlockState().getValue(FirTreeBlock.FACING);
         poses.pushPose();
         poses.translate(0.5F, 0.0F, 0.5F);
-        poses.mulPose(Axis.YP.rotationDegrees(TreeMotion.turn(facing)));
+        poses.rotate(Axis.YP.rotationDegrees(TreeMotion.turn(facing)));
         poses.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
         // The needles are most of what is drawn, so they go straight to the game; the rest is kept in the buffers till the end.
         int[] lit = parts.clone();
@@ -339,8 +339,8 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         poses.last().pose().rotateY(back);
         poses.last().normal().rotateY(back);
         // From 1.21 the camera's own axes are x right, z to the eye.
-        poses.mulPose(camera.rotation());
-        poses.mulPose(Axis.YP.rotationDegrees(180.0F));
+        poses.rotate(camera.rotation());
+        poses.rotate(Axis.YP.rotationDegrees(180.0F));
     }
 
     /*
@@ -493,8 +493,8 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         poses.translate(0.0F, topper ? -TOPPER_SINK : -THREAD, 0.0F);
         poses.scale(16.0F, 16.0F, 16.0F);
         poses.translate(0.0F, -scale * (topper ? shape.low() : shape.high()), 0.0F);
-        poses.mulPose(Axis.YP.rotationDegrees(turn));
-        poses.mulPose(Axis.ZP.rotationDegrees(tilt));
+        poses.rotate(Axis.YP.rotationDegrees(turn));
+        poses.rotate(Axis.ZP.rotationDegrees(tilt));
         poses.scale(scale, scale, scale);
         int glow = OrnamentKind.glows(stack) ? LightCoordsUtil.FULL_BRIGHT : light;
         item.submit(poses, collector, glow, OverlayTexture.NO_OVERLAY, 0);

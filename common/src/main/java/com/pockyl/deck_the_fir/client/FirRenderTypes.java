@@ -1,13 +1,14 @@
 package com.pockyl.deck_the_fir.client;
 
-import com.mojang.blaze3d.PrimitiveTopology;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.ColorTargetState;
-import com.mojang.blaze3d.pipeline.DepthStencilState;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.oit.OitPipelineSet;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 
@@ -30,22 +31,30 @@ final class FirRenderTypes {
     }
 
     private static RenderType glow(String name, boolean culled) {
-        RenderPipeline pipeline = RenderPipeline.builder()
+        RenderPipeline pipeline = base(culled)
                 .withLocation(DeckTheFir.id("pipeline/" + name))
+                .withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING))
+                .build();
+        asLightning(pipeline);
+        // The improved transparency of Minecraft 26.3 draws see-through things by pipelines of their own, lightning's too.
+        OitPipelineSet oit = OitPipelineSet.builder("deck_the_fir_" + name, base(culled).withShaderDefine("OIT_ADDITIVE")).build();
+        return RenderTypeAccessor.deck_the_fir$create("deck_the_fir_" + name,
+                RenderSetup.builder(pipeline).setOitPipelines(oit).sortOnUpload().createRenderSetup());
+    }
+
+    private static RenderPipeline.Builder base(boolean culled) {
+        return RenderPipeline.builder()
                 .withBindGroupLayout(BindGroupLayouts.GLOBALS)
-                .withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
+                .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+                .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
                 .withBindGroupLayout(BindGroupLayouts.FOG)
                 .withVertexShader("core/rendertype_lightning")
                 .withFragmentShader("core/rendertype_lightning")
-                .withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING))
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
                 .withPrimitiveTopology(PrimitiveTopology.QUADS)
                 .withCull(culled)
                 // Minecraft 26.x keeps depth reversed: nearer is greater.
-                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
-                .build();
-        asLightning(pipeline);
-        return RenderTypeAccessor.deck_the_fir$create("deck_the_fir_" + name, RenderSetup.builder(pipeline).sortOnUpload().createRenderSetup());
+                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false));
     }
 
     /** Under a shader pack (Iris) a pipeline it does not know is drawn by a program of another kind: this one is lightning's. */

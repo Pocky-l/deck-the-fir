@@ -1,6 +1,7 @@
 package com.pockyl.deck_the_fir.station;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -107,7 +108,7 @@ public final class FirLogic implements StationLogic {
             return;
         }
         if (!player.getInventory().add(stack)) {
-            player.drop(stack, false);
+            player.drop(stack, false, Prediction.SERVER_ONLY);
         }
     }
 }

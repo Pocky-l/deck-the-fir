@@ -6,7 +6,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLMouse;
+import org.lwjgl.system.MemoryStack;
 
 import com.pockyl.deck_the_fir.tree.Decor;
 import com.pockyl.deck_the_fir.tree.FirModel;
@@ -752,12 +753,19 @@ final class DecorPanel implements ScreenOverlay {
             return;
         }
         Decor.Piece piece = at.decor().get(bandPiece);
-        if (piece == null || GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) != GLFW.GLFW_PRESS) {
+        if (piece == null || !leftDown()) {
             bandPiece = 0;
             return;
         }
         int tiers = tierCount(at);
         moveBand(at, piece, nearestTier(mouseY, tiers, bandY0, bandY1), tiers);
+    }
+
+    private static boolean leftDown() {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            // SDL's mask of the buttons down: the left one is its first bit (SDL_BUTTON_LMASK).
+            return (SDLMouse.SDL_GetMouseState(stack.mallocFloat(1), stack.mallocFloat(1)) & 1) != 0;
+        }
     }
 
     private void moveBand(FirTreeBlockEntity at, Decor.Piece piece, int tier, int tiers) {

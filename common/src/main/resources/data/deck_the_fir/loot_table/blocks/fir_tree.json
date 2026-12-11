@@ -3,24 +3,20 @@
   "pools": [
     {
       "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "deck_the_fir:fir_tree",
+        "state": {"part": "base"}
+      },
       "entries": [
         {
           "type": "minecraft:item",
           "name": "deck_the_fir:fir_tree",
-          "functions": [
-            {
-              "function": "minecraft:copy_components",
-              "source": "block_entity",
-              "include": ["minecraft:block_entity_data"]
-            }
-          ]
-        }
-      ],
-      "conditions": [
-        {
-          "condition": "minecraft:block_state_property",
-          "block": "deck_the_fir:fir_tree",
-          "properties": {"part": "base"}
+          "modifier": {
+            "type": "minecraft:copy_components",
+            "source": "block_entity",
+            "include": ["minecraft:block_entity_data"]
+          }
         }
       ]
     }
