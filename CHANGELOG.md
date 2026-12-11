@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - A fir tree three blocks tall, crafted from spruce leaves, a spruce sapling, a spruce log and spruce planks. It turns to
   face you as you place it. Every tree grows its own way: its height, how full it is, its tiers and branches.
+- Five sizes, from a one-block fir for a table to a grand one of five blocks. Bone meal on a standing tree makes it a block
+  taller, shears cut it a block shorter; its ornaments keep their places, and those there is no branch for any more fall at
+  its foot. A broken tree keeps its size.
 - The fir is thick with layered needle sprays in deep fir greens, dark inside the crown and fresh at the branch tips.
 - Ornaments hang on the branch ends and on the side twigs along the longer branches.
 - Decorate it with anything you own: right-click the tree, pick up a stack with the cursor and click a branch to hang

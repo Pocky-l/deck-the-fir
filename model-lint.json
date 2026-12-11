@@ -2,4 +2,12 @@
  "allow": [{"model": "deck_the_fir:item/star_topper", "element": "star_a_10", "face": "down", "flags": ["hidden"],
             "why": "seen from below through the notch between the star's legs, beside the sleeve"},
            {"model": "deck_the_fir:item/fir_tree", "element": "*", "face": "*", "flags": ["intersect"],
-            "why": "each needle skirt grows out of the tier core above it and the star sits on the leader: opaque joints"}]}
+            "why": "each needle skirt grows out of the tier core above it and the star sits on the leader: opaque joints"},
+           {"model": "deck_the_fir:item/fir_tree_tiny", "element": "*", "face": "*", "flags": ["intersect"],
+            "why": "as the medium fir's"},
+           {"model": "deck_the_fir:item/fir_tree_small", "element": "*", "face": "*", "flags": ["intersect"],
+            "why": "as the medium fir's"},
+           {"model": "deck_the_fir:item/fir_tree_tall", "element": "*", "face": "*", "flags": ["intersect"],
+            "why": "as the medium fir's"},
+           {"model": "deck_the_fir:item/fir_tree_grand", "element": "*", "face": "*", "flags": ["intersect"],
+            "why": "as the medium fir's"}]}

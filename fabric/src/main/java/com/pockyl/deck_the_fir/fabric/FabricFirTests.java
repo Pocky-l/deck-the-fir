@@ -66,4 +66,24 @@ public final class FabricFirTests {
     public void clientsSeeTheSameList(GameTestHelper helper) {
         FirTests.clientsSeeTheSameList(helper);
     }
+
+    @GameTest
+    public void oldTreesStay(GameTestHelper helper) {
+        FirTests.oldTreesStay(helper);
+    }
+
+    @GameTest
+    public void everySizeStands(GameTestHelper helper) {
+        FirTests.everySizeStands(helper);
+    }
+
+    @GameTest
+    public void needsItsRoom(GameTestHelper helper) {
+        FirTests.needsItsRoom(helper);
+    }
+
+    @GameTest
+    public void growsAndIsCut(GameTestHelper helper) {
+        FirTests.growsAndIsCut(helper);
+    }
 }
