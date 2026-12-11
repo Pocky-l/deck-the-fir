@@ -1,0 +1,1476 @@
+{
+  "parent": "deck_the_fir:item/fir_tree",
+  "elements": [
+    {
+      "name": "needles_t1_n",
+      "from": [
+        1,
+        3,
+        6
+      ],
+      "to": [
+        15,
+        10,
+        6
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "x",
+        "origin": [
+          8,
+          10,
+          6
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            3.5,
+            1.75
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t1_s",
+      "from": [
+        1,
+        3,
+        10
+      ],
+      "to": [
+        15,
+        10,
+        10
+      ],
+      "rotation": {
+        "angle": -45,
+        "axis": "x",
+        "origin": [
+          8,
+          10,
+          10
+        ]
+      },
+      "faces": {
+        "south": {
+          "uv": [
+            3.75,
+            0,
+            7.25,
+            1.75
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t1_e",
+      "from": [
+        10,
+        3,
+        1
+      ],
+      "to": [
+        10,
+        10,
+        15
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "z",
+        "origin": [
+          10,
+          10,
+          8
+        ]
+      },
+      "faces": {
+        "east": {
+          "uv": [
+            7.5,
+            0,
+            11,
+            1.75
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t1_w",
+      "from": [
+        6,
+        3,
+        1
+      ],
+      "to": [
+        6,
+        10,
+        15
+      ],
+      "rotation": {
+        "angle": -45,
+        "axis": "z",
+        "origin": [
+          6,
+          10,
+          8
+        ]
+      },
+      "faces": {
+        "west": {
+          "uv": [
+            11.25,
+            0,
+            14.75,
+            1.75
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "core_t1",
+      "from": [
+        4,
+        5,
+        4
+      ],
+      "to": [
+        12,
+        8,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6,
+            5.25,
+            8,
+            6
+          ],
+          "texture": "#tree"
+        },
+        "east": {
+          "uv": [
+            12.75,
+            5.25,
+            14.75,
+            6
+          ],
+          "texture": "#tree"
+        },
+        "south": {
+          "uv": [
+            8.25,
+            5.25,
+            10.25,
+            6
+          ],
+          "texture": "#tree"
+        },
+        "west": {
+          "uv": [
+            10.5,
+            5.25,
+            12.5,
+            6
+          ],
+          "texture": "#tree"
+        },
+        "down": {
+          "uv": [
+            2.25,
+            7.75,
+            4.25,
+            9.75
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t2_n",
+      "from": [
+        1,
+        6,
+        6
+      ],
+      "to": [
+        15,
+        13,
+        6
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "x",
+        "origin": [
+          8,
+          13,
+          6
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            3.5,
+            1.75
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t2_s",
+      "from": [
+        1,
+        6,
+        10
+      ],
+      "to": [
+        15,
+        13,
+        10
+      ],
+      "rotation": {
+        "angle": -45,
+        "axis": "x",
+        "origin": [
+          8,
+          13,
+          10
+        ]
+      },
+      "faces": {
+        "south": {
+          "uv": [
+            3.75,
+            0,
+            7.25,
+            1.75
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t2_e",
+      "from": [
+        10,
+        6,
+        1
+      ],
+      "to": [
+        10,
+        13,
+        15
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "z",
+        "origin": [
+          10,
+          13,
+          8
+        ]
+      },
+      "faces": {
+        "east": {
+          "uv": [
+            7.5,
+            0,
+            11,
+            1.75
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t2_w",
+      "from": [
+        6,
+        6,
+        1
+      ],
+      "to": [
+        6,
+        13,
+        15
+      ],
+      "rotation": {
+        "angle": -45,
+        "axis": "z",
+        "origin": [
+          6,
+          13,
+          8
+        ]
+      },
+      "faces": {
+        "west": {
+          "uv": [
+            11.25,
+            0,
+            14.75,
+            1.75
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "core_t2",
+      "from": [
+        4,
+        8,
+        4
+      ],
+      "to": [
+        12,
+        11,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6,
+            5.25,
+            8,
+            6
+          ],
+          "texture": "#tree"
+        },
+        "east": {
+          "uv": [
+            12.75,
+            5.25,
+            14.75,
+            6
+          ],
+          "texture": "#tree"
+        },
+        "south": {
+          "uv": [
+            8.25,
+            5.25,
+            10.25,
+            6
+          ],
+          "texture": "#tree"
+        },
+        "west": {
+          "uv": [
+            10.5,
+            5.25,
+            12.5,
+            6
+          ],
+          "texture": "#tree"
+        },
+        "up": {
+          "uv": [
+            0,
+            7.75,
+            2,
+            9.75
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t3_n",
+      "from": [
+        2,
+        10,
+        6.5
+      ],
+      "to": [
+        14,
+        16,
+        6.5
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "x",
+        "origin": [
+          8,
+          16,
+          6.5
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            2,
+            3,
+            3.5
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t3_s",
+      "from": [
+        2,
+        10,
+        9.5
+      ],
+      "to": [
+        14,
+        16,
+        9.5
+      ],
+      "rotation": {
+        "angle": -45,
+        "axis": "x",
+        "origin": [
+          8,
+          16,
+          9.5
+        ]
+      },
+      "faces": {
+        "south": {
+          "uv": [
+            3.25,
+            2,
+            6.25,
+            3.5
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t3_e",
+      "from": [
+        9.5,
+        10,
+        2
+      ],
+      "to": [
+        9.5,
+        16,
+        14
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "z",
+        "origin": [
+          9.5,
+          16,
+          8
+        ]
+      },
+      "faces": {
+        "east": {
+          "uv": [
+            6.5,
+            2,
+            9.5,
+            3.5
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t3_w",
+      "from": [
+        6.5,
+        10,
+        2
+      ],
+      "to": [
+        6.5,
+        16,
+        14
+      ],
+      "rotation": {
+        "angle": -45,
+        "axis": "z",
+        "origin": [
+          6.5,
+          16,
+          8
+        ]
+      },
+      "faces": {
+        "west": {
+          "uv": [
+            9.75,
+            2,
+            12.75,
+            3.5
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "core_t3",
+      "from": [
+        5,
+        12,
+        5
+      ],
+      "to": [
+        11,
+        14,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            6.75,
+            1.5,
+            7.25
+          ],
+          "texture": "#tree"
+        },
+        "east": {
+          "uv": [
+            5.25,
+            6.75,
+            6.75,
+            7.25
+          ],
+          "texture": "#tree"
+        },
+        "south": {
+          "uv": [
+            1.75,
+            6.75,
+            3.25,
+            7.25
+          ],
+          "texture": "#tree"
+        },
+        "west": {
+          "uv": [
+            3.5,
+            6.75,
+            5,
+            7.25
+          ],
+          "texture": "#tree"
+        },
+        "up": {
+          "uv": [
+            4.5,
+            7.75,
+            6,
+            9.25
+          ],
+          "texture": "#tree"
+        },
+        "down": {
+          "uv": [
+            6.25,
+            7.75,
+            7.75,
+            9.25
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t4_n",
+      "from": [
+        2,
+        13,
+        6.5
+      ],
+      "to": [
+        14,
+        19,
+        6.5
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "x",
+        "origin": [
+          8,
+          19,
+          6.5
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            2,
+            3,
+            3.5
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t4_s",
+      "from": [
+        2,
+        13,
+        9.5
+      ],
+      "to": [
+        14,
+        19,
+        9.5
+      ],
+      "rotation": {
+        "angle": -45,
+        "axis": "x",
+        "origin": [
+          8,
+          19,
+          9.5
+        ]
+      },
+      "faces": {
+        "south": {
+          "uv": [
+            3.25,
+            2,
+            6.25,
+            3.5
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t4_e",
+      "from": [
+        9.5,
+        13,
+        2
+      ],
+      "to": [
+        9.5,
+        19,
+        14
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "z",
+        "origin": [
+          9.5,
+          19,
+          8
+        ]
+      },
+      "faces": {
+        "east": {
+          "uv": [
+            6.5,
+            2,
+            9.5,
+            3.5
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t4_w",
+      "from": [
+        6.5,
+        13,
+        2
+      ],
+      "to": [
+        6.5,
+        19,
+        14
+      ],
+      "rotation": {
+        "angle": -45,
+        "axis": "z",
+        "origin": [
+          6.5,
+          19,
+          8
+        ]
+      },
+      "faces": {
+        "west": {
+          "uv": [
+            9.75,
+            2,
+            12.75,
+            3.5
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "core_t4",
+      "from": [
+        5,
+        15,
+        5
+      ],
+      "to": [
+        11,
+        17,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            6.75,
+            1.5,
+            7.25
+          ],
+          "texture": "#tree"
+        },
+        "east": {
+          "uv": [
+            5.25,
+            6.75,
+            6.75,
+            7.25
+          ],
+          "texture": "#tree"
+        },
+        "south": {
+          "uv": [
+            1.75,
+            6.75,
+            3.25,
+            7.25
+          ],
+          "texture": "#tree"
+        },
+        "west": {
+          "uv": [
+            3.5,
+            6.75,
+            5,
+            7.25
+          ],
+          "texture": "#tree"
+        },
+        "up": {
+          "uv": [
+            4.5,
+            7.75,
+            6,
+            9.25
+          ],
+          "texture": "#tree"
+        },
+        "down": {
+          "uv": [
+            6.25,
+            7.75,
+            7.75,
+            9.25
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t5_n",
+      "from": [
+        3,
+        17,
+        7
+      ],
+      "to": [
+        13,
+        22,
+        7
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "x",
+        "origin": [
+          8,
+          22,
+          7
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            13,
+            2,
+            15.5,
+            3.25
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t5_s",
+      "from": [
+        3,
+        17,
+        9
+      ],
+      "to": [
+        13,
+        22,
+        9
+      ],
+      "rotation": {
+        "angle": -45,
+        "axis": "x",
+        "origin": [
+          8,
+          22,
+          9
+        ]
+      },
+      "faces": {
+        "south": {
+          "uv": [
+            0,
+            3.75,
+            2.5,
+            5
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t5_e",
+      "from": [
+        9,
+        17,
+        3
+      ],
+      "to": [
+        9,
+        22,
+        13
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "z",
+        "origin": [
+          9,
+          22,
+          8
+        ]
+      },
+      "faces": {
+        "east": {
+          "uv": [
+            2.75,
+            3.75,
+            5.25,
+            5
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t5_w",
+      "from": [
+        7,
+        17,
+        3
+      ],
+      "to": [
+        7,
+        22,
+        13
+      ],
+      "rotation": {
+        "angle": -45,
+        "axis": "z",
+        "origin": [
+          7,
+          22,
+          8
+        ]
+      },
+      "faces": {
+        "west": {
+          "uv": [
+            5.5,
+            3.75,
+            8,
+            5
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "core_t5",
+      "from": [
+        6,
+        18,
+        6
+      ],
+      "to": [
+        10,
+        21,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7,
+            6.75,
+            8,
+            7.5
+          ],
+          "texture": "#tree"
+        },
+        "east": {
+          "uv": [
+            10.75,
+            6.75,
+            11.75,
+            7.5
+          ],
+          "texture": "#tree"
+        },
+        "south": {
+          "uv": [
+            8.25,
+            6.75,
+            9.25,
+            7.5
+          ],
+          "texture": "#tree"
+        },
+        "west": {
+          "uv": [
+            9.5,
+            6.75,
+            10.5,
+            7.5
+          ],
+          "texture": "#tree"
+        },
+        "up": {
+          "uv": [
+            8,
+            7.75,
+            9,
+            8.75
+          ],
+          "texture": "#tree"
+        },
+        "down": {
+          "uv": [
+            9.25,
+            7.75,
+            10.25,
+            8.75
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t6_n",
+      "from": [
+        4.5,
+        21,
+        7.5
+      ],
+      "to": [
+        11.5,
+        25,
+        7.5
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "x",
+        "origin": [
+          8,
+          25,
+          7.5
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            8.25,
+            3.75,
+            10,
+            4.75
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t6_s",
+      "from": [
+        4.5,
+        21,
+        8.5
+      ],
+      "to": [
+        11.5,
+        25,
+        8.5
+      ],
+      "rotation": {
+        "angle": -45,
+        "axis": "x",
+        "origin": [
+          8,
+          25,
+          8.5
+        ]
+      },
+      "faces": {
+        "south": {
+          "uv": [
+            10.25,
+            3.75,
+            12,
+            4.75
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t6_e",
+      "from": [
+        8.5,
+        21,
+        4.5
+      ],
+      "to": [
+        8.5,
+        25,
+        11.5
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "z",
+        "origin": [
+          8.5,
+          25,
+          8
+        ]
+      },
+      "faces": {
+        "east": {
+          "uv": [
+            12.25,
+            3.75,
+            14,
+            4.75
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "needles_t6_w",
+      "from": [
+        7.5,
+        21,
+        4.5
+      ],
+      "to": [
+        7.5,
+        25,
+        11.5
+      ],
+      "rotation": {
+        "angle": -45,
+        "axis": "z",
+        "origin": [
+          7.5,
+          25,
+          8
+        ]
+      },
+      "faces": {
+        "west": {
+          "uv": [
+            14.25,
+            3.75,
+            16,
+            4.75
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "core_t6",
+      "from": [
+        6.5,
+        22,
+        6.5
+      ],
+      "to": [
+        9.5,
+        24,
+        9.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            6.75,
+            12.75,
+            7.25
+          ],
+          "texture": "#tree"
+        },
+        "east": {
+          "uv": [
+            15,
+            6.75,
+            15.75,
+            7.25
+          ],
+          "texture": "#tree"
+        },
+        "south": {
+          "uv": [
+            13,
+            6.75,
+            13.75,
+            7.25
+          ],
+          "texture": "#tree"
+        },
+        "west": {
+          "uv": [
+            14,
+            6.75,
+            14.75,
+            7.25
+          ],
+          "texture": "#tree"
+        },
+        "up": {
+          "uv": [
+            10.5,
+            7.75,
+            11.25,
+            8.5
+          ],
+          "texture": "#tree"
+        },
+        "down": {
+          "uv": [
+            11.5,
+            7.75,
+            12.25,
+            8.5
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "leader",
+      "from": [
+        7.5,
+        23.5,
+        7.5
+      ],
+      "to": [
+        8.5,
+        26.5,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            12.5,
+            7.75,
+            12.75,
+            8.5
+          ],
+          "texture": "#tree"
+        },
+        "east": {
+          "uv": [
+            14,
+            7.75,
+            14.25,
+            8.5
+          ],
+          "texture": "#tree"
+        },
+        "south": {
+          "uv": [
+            13,
+            7.75,
+            13.25,
+            8.5
+          ],
+          "texture": "#tree"
+        },
+        "west": {
+          "uv": [
+            13.5,
+            7.75,
+            13.75,
+            8.5
+          ],
+          "texture": "#tree"
+        },
+        "up": {
+          "uv": [
+            14.5,
+            7.75,
+            14.75,
+            8
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "trunk",
+      "from": [
+        7,
+        3,
+        7
+      ],
+      "to": [
+        9,
+        6,
+        9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            15,
+            7.75,
+            15.5,
+            8.5
+          ],
+          "texture": "#tree"
+        },
+        "east": {
+          "uv": [
+            1.5,
+            10,
+            2,
+            10.75
+          ],
+          "texture": "#tree"
+        },
+        "south": {
+          "uv": [
+            0,
+            10,
+            0.5,
+            10.75
+          ],
+          "texture": "#tree"
+        },
+        "west": {
+          "uv": [
+            0.75,
+            10,
+            1.25,
+            10.75
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "crate",
+      "from": [
+        5,
+        0,
+        5
+      ],
+      "to": [
+        11,
+        4,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2.25,
+            10,
+            3.75,
+            11
+          ],
+          "texture": "#tree"
+        },
+        "east": {
+          "uv": [
+            7.5,
+            10,
+            9,
+            11
+          ],
+          "texture": "#tree"
+        },
+        "south": {
+          "uv": [
+            4,
+            10,
+            5.5,
+            11
+          ],
+          "texture": "#tree"
+        },
+        "west": {
+          "uv": [
+            5.75,
+            10,
+            7.25,
+            11
+          ],
+          "texture": "#tree"
+        },
+        "up": {
+          "uv": [
+            9.25,
+            10,
+            10.75,
+            11.5
+          ],
+          "texture": "#tree"
+        },
+        "down": {
+          "uv": [
+            11,
+            10,
+            12.5,
+            11.5
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "star_a",
+      "from": [
+        5.5,
+        25.5,
+        8
+      ],
+      "to": [
+        10.5,
+        30.5,
+        8
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          8,
+          28,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            5.25,
+            1.25,
+            6.5
+          ],
+          "texture": "#tree"
+        },
+        "south": {
+          "uv": [
+            1.5,
+            5.25,
+            2.75,
+            6.5
+          ],
+          "texture": "#tree"
+        }
+      }
+    },
+    {
+      "name": "star_b",
+      "from": [
+        5.5,
+        25.5,
+        8
+      ],
+      "to": [
+        10.5,
+        30.5,
+        8
+      ],
+      "rotation": {
+        "angle": -45,
+        "axis": "y",
+        "origin": [
+          8,
+          28,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            5.25,
+            4.25,
+            6.5
+          ],
+          "texture": "#tree"
+        },
+        "south": {
+          "uv": [
+            4.5,
+            5.25,
+            5.75,
+            6.5
+          ],
+          "texture": "#tree"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        -135,
+        0
+      ],
+      "translation": [
+        0,
+        -2.27,
+        0
+      ],
+      "scale": [
+        0.51,
+        0.51,
+        0.51
+      ]
+    }
+  }
+}

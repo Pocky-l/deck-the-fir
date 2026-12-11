@@ -72,7 +72,7 @@ final class TreeSounds {
     }
 
     private static Vec3 middle(FirTreeBlockEntity tree) {
-        return Vec3.atBottomCenterOf(tree.getBlockPos()).add(0.0, 1.5, 0.0);
+        return Vec3.atBottomCenterOf(tree.getBlockPos()).add(0.0, tree.size().blocks / 2.0, 0.0);
     }
 
     static Vec3 at(FirTreeBlockEntity tree, TreeMotion motion, FirModel.Hook hook) {

@@ -183,6 +183,8 @@ final class DecorDraw {
         TreeMap<Integer, List<FirModel.Limb>> band = band(every, piece);
         // A line laid again from another place round the trunk hangs a little lower, so two of them never lie on each other.
         float apart = Math.floorMod(piece.turn() - piece.kind().phase, 360) / 360.0F;
+        // A line winds more often round a taller tree, or its turns would lie far apart.
+        float wound = model.size().windings();
         built.paths = List.of();
         built.bulbs = List.of();
         built.rain = List.of();
@@ -190,15 +192,15 @@ final class DecorDraw {
         switch (piece.kind()) {
             case LIGHTS -> {
                 switch (piece.style()) {
-                    case Decor.SPIRAL -> built.paths = List.of(spiral(every, band, piece.turn(), 3.0F, 0.86F, 0.18F));
+                    case Decor.SPIRAL -> built.paths = List.of(spiral(every, band, piece.turn(), 3.0F * wound, 0.86F, 0.18F));
                     case Decor.SWAGS -> built.paths = swags(every, band, 0, 1, 0.94F - apart * 0.1F, 0.32F + apart * 0.16F);
-                    case Decor.STRANDS -> built.paths = strands(model, every, band, 8, piece.turn());
+                    case Decor.STRANDS -> built.paths = strands(model, every, band, 2 + 2 * model.size().blocks, piece.turn());
                     default -> built.bulbs = tips(band, piece.amount(), apart);
                 }
             }
-            case GARLAND -> built.paths = piece.style() == Decor.SPIRAL ? List.of(spiral(every, band, piece.turn(), 2.5F, 0.8F, 0.22F))
+            case GARLAND -> built.paths = piece.style() == Decor.SPIRAL ? List.of(spiral(every, band, piece.turn(), 2.5F * wound, 0.8F, 0.22F))
                     : swags(every, band, 0, 2, 0.9F - apart * 0.1F, 0.42F + apart * 0.16F);
-            case BEADS -> built.paths = piece.style() == Decor.SPIRAL ? List.of(spiral(every, band, piece.turn(), 3.5F, 0.9F, 0.16F))
+            case BEADS -> built.paths = piece.style() == Decor.SPIRAL ? List.of(spiral(every, band, piece.turn(), 3.5F * wound, 0.9F, 0.16F))
                     : swags(every, band, 1, 2, 0.96F - apart * 0.1F, 0.38F + apart * 0.16F);
             case RAIN -> built.rain = rain(model, band, piece);
             case SNOW -> {
@@ -458,8 +460,8 @@ final class DecorDraw {
     private static final Vector3f up = new Vector3f();
     private static final Vector3f toward = new Vector3f();
     private static final Quaternionf back = new Quaternionf();
-    /** The light of the tree's three blocks, bottom to top, for the frame being drawn. */
-    private static int[] parts = new int[3];
+    /** The light of the tree's blocks, bottom to top, for the frame being drawn. */
+    private static int[] parts = new int[1];
     /** Screen pixels a model pixel takes, and whether the eye is where the frame is seen from ({@link QuadBatch#fromEye}). */
     private static float sharp;
     private static boolean fromEye;
@@ -491,7 +493,7 @@ final class DecorDraw {
     };
 
     /**
-     * Draws the tree's decorations; the pose is in the model's pixels. {@code lights} is the light of the tree's three
+     * Draws the tree's decorations; the pose is in the model's pixels. {@code lights} is the light of the tree's
      * blocks, {@code glows} how strongly glows shine (dimmer by day), {@code detail} false for a far tree, which goes
      * without beads and rain; {@code sharpness} is how many screen pixels one of the model takes.
      */
@@ -696,7 +698,7 @@ final class DecorDraw {
 
     /** The light at {@code y} model pixels up the tree: each of its blocks has its own (under a roof edge the top is darker than the foot). */
     private static int lightAt(float y, int light) {
-        return light == LightCoordsUtil.FULL_BRIGHT ? light : parts[Math.max(0, Math.min(2, (int) (y / 16.0F)))];
+        return light == LightCoordsUtil.FULL_BRIGHT ? light : parts[Math.max(0, Math.min(parts.length - 1, (int) (y / 16.0F)))];
     }
 
     /**
@@ -852,11 +854,12 @@ final class DecorDraw {
         float wind = motion.weather.wind;
         float half = 0.055F;
         boolean curled = sharp >= COARSE;
+        float stand = motion.pose.model().size().stand();
         List<FirModel.Bone> bones = motion.pose.model().bones();
         for (Strand strand : rain) {
             motion.pose.matrix(bones.get(strand.top().bone())).transformPosition(a.set(strand.top().local()));
             // Never down to the stand: the lowest limbs keep their rain short.
-            float length = Math.min(strand.length(), a.y - 7.0F) * grown;
+            float length = Math.min(strand.length(), a.y - stand) * grown;
             if (length < 0.3F) {
                 continue;
             }
@@ -901,10 +904,11 @@ final class DecorDraw {
         // tops (FirRenderer.drawTree, from the next frame), so it follows every limb and its motion. Put on, it settles from
         // the top down in patches; taken off, it goes from the foot up.
         List<FirModel.Bone> bones = motion.pose.model().bones();
+        float tall = motion.pose.model().size().pixels();
         for (Snow snow : snows) {
             if (grown < 1.0F) {
                 motion.pose.matrix(bones.get(snow.bone())).transformPosition(a.set(snow.x(), snow.y(), 0.0F));
-                float fromTop = Math.max(0.0F, Math.min(1.0F, 1.0F - a.y / 48.0F));
+                float fromTop = Math.max(0.0F, Math.min(1.0F, 1.0F - a.y / tall));
                 // Shifted by the bone's own number, so it settles in patches, never as a line moving down.
                 float settle = 0.8F * fromTop + 0.2F * ((snow.bone() * 0x9E3779B1) >>> 24) / 255.0F;
                 if (settle >= grown) {
@@ -954,7 +958,8 @@ final class DecorDraw {
             if (since > 1.6F) {
                 motion.pulseAt = -1.0F;
             } else {
-                front = 47.0F - since * 32.0F;
+                float top = motion.pose.model().size().pixels() - 1.0F;
+                front = top - since * top * 32.0F / 47.0F;
             }
         }
         for (int n = 0; n < bulbCount; n++) {

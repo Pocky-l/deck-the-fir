@@ -18,6 +18,10 @@ public interface TreeEvents {
     default void dressed(FirTreeBlockEntity tree, Decor.Kind kind, boolean on, int by) {
     }
 
+    /** The tree has grown a size taller, or was cut back to a shorter one. */
+    default void resized(FirTreeBlockEntity tree) {
+    }
+
     /** The tree was hit. */
     default void shaken(FirTreeBlockEntity tree, int strength) {
     }

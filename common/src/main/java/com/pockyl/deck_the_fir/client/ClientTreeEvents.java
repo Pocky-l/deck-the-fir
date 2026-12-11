@@ -79,6 +79,14 @@ final class ClientTreeEvents implements TreeEvents {
         TreeSounds.brushed(tree, pos.getX() + 0.5, pos.getY() + 1.5, pos.getZ() + 0.5, on ? 0.7F : 0.45F);
     }
 
+    /** Grown or cut back: it springs to its new size ({@link TreeMotion#grown}), rustling, its needles flying. */
+    @Override
+    public void resized(FirTreeBlockEntity tree) {
+        TreeMotion.of(tree).shake(tree, 0.5F);
+        TreeSounds.shaken(tree);
+        TreeEffects.shaken(tree);
+    }
+
     @Override
     public void shaken(FirTreeBlockEntity tree, int strength) {
         TreeMotion.of(tree).shake(tree, Math.min(1.5F, 0.6F + strength * 0.2F));

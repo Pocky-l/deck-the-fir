@@ -31,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 
 import com.pockyl.deck_the_fir.DeckTheFir;
 import com.pockyl.deck_the_fir.tree.FirModel;
+import com.pockyl.deck_the_fir.tree.FirSize;
 import com.pockyl.deck_the_fir.tree.FirTreeBlock;
 import com.pockyl.deck_the_fir.tree.FirTreeBlockEntity;
 import com.pockyl.deck_the_fir.tree.OrnamentKind;
@@ -74,8 +75,8 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
     private static final float THREAD = 1.0F;
     private static final float THREAD_WIDTH = 0.2F;
     /** Ornament sizes, blocks: a flat item across, a block's edge. */
-    private static final float ITEM_SIZE = 0.35F;
-    private static final float BLOCK_SIZE = 0.22F;
+    private static final float ITEM_SIZE = 0.25F;
+    private static final float BLOCK_SIZE = 0.155F;
     /** Blocks from the camera past which a tree goes without its twigs, fill sprigs, beads and rain. */
     private static final double DETAIL = 48.0;
     /** Blocks past which a tree's shadow goes without its twigs, fill sprigs and ornaments: they are smaller than a dot of it. */
@@ -88,8 +89,6 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
      */
     static final float EDGE_ON = 0.06F;
     private static final int WHITE = QuadBatch.colour(0xFFFFFF, 1.0F);
-    /** Blocks round the tree's middle that its needles, ornaments and glows can reach, for the test against the view. */
-    private static final double REACH = 2.6;
 
     private final ItemModelResolver items;
     private final Matrix4f combined = new Matrix4f();
@@ -98,8 +97,10 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
     private final Vector3f point = new Vector3f();
     private final Vector3f normal = new Vector3f();
     private final Vector3f hook = new Vector3f();
-    /** The packed light of the tree's three blocks, bottom to top. */
-    private final int[] parts = new int[3];
+    /** The packed light of the tree's blocks, bottom to top; over the top of a shorter tree that of its top block. */
+    private final int[] parts = new int[FirSize.MOST];
+    /** How large a star on the top of the tree being drawn is, of what it is on a medium tree. */
+    private float topperSize = 1.0F;
     /** The turn that shows a star on the top to the camera, model degrees, for the tree being drawn. */
     private float topperTurn;
     /**
@@ -110,7 +111,7 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
     private static final float TOPPER_SWAY_SPEED = 0.7F;
     /** How far a star on the top slides down over the tip, model pixels, and how much larger it is than a hung thing. */
     private static final float TOPPER_SINK = 1.0F;
-    private static final float TOPPER_SIZE = 1.35F;
+    private static final float TOPPER_SIZE = 1.9F;
     /** How long the measure of a hung thing's model is kept, seconds: a resource pack or the thing itself can change it. */
     private static final float MEASURED = 2.0F;
     /** Thicker than a flat item's sheet (a sixteenth, drawn a little larger by some mods): a model with a body of its own. */
@@ -154,20 +155,22 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         SubmittedBuffers buffers = new SubmittedBuffers();
         BlockPos pos = tree.getBlockPos();
         Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
-        // Drawn off screen too (it is three blocks tall), so a tree out of the view is left out here.
-        if (!inView(camera, pos)) {
+        int blocks = tree.size().blocks;
+        // Drawn off screen too (it is several blocks tall), so a tree out of the view is left out here.
+        if (!inView(camera, pos, blocks)) {
             return;
         }
         TreeMotion motion = TreeMotion.of(tree);
         boolean shadow = ShaderPass.shadow();
         QuadBatch.view(cameraState, poses.last().pose(), pos);
-        double distance = camera.position().distanceToSqr(pos.getX() + 0.5, pos.getY() + 1.5, pos.getZ() + 0.5);
+        double distance = camera.position().distanceToSqr(pos.getX() + 0.5, pos.getY() + blocks / 2.0, pos.getZ() + 0.5);
         boolean near = distance < TreeMotion.NEAR * TreeMotion.NEAR;
         double detailed = shadow ? SHADOW_DETAIL : DETAIL;
         boolean detail = distance < detailed * detailed;
         motion.close = distance < 24.0 * 24.0;
         Vector3f toCamera = new Vector3f((float) (camera.position().x - pos.getX() - 0.5), 0.0F, (float) (camera.position().z - pos.getZ() - 0.5))
                 .rotateY((float) Math.toRadians(-TreeMotion.turn(tree.getBlockState().getValue(FirTreeBlock.FACING))));
+        topperSize = tree.size().topper();
         topperTurn = (float) Math.toDegrees(Math.atan2(toCamera.x, toCamera.z)) + TOPPER_SWAY * (float) Math.sin(motion.time * TOPPER_SWAY_SPEED);
         // The shadow map shows the tree as the frame drew it last: it moves on once a frame.
         if (!shadow || motion.time == 0.0F) {
@@ -175,8 +178,9 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         }
         Level level = tree.getLevel();
         parts[0] = light;
-        parts[1] = LightCoordsUtil.getLightCoords(level, pos.above());
-        parts[2] = LightCoordsUtil.getLightCoords(level, pos.above(2));
+        for (int up = 1; up < parts.length; up++) {
+            parts[up] = up < blocks ? LightCoordsUtil.getLightCoords(level, pos.above(up)) : parts[up - 1];
+        }
         // Glows are for the dark: by day they only tint, at night they shine.
         float dark = 1.0F - (1.0F - level.getSkyDarken() / 11.0F) * (LightCoordsUtil.sky(light) / 15.0F);
         float glows = 0.25F + 0.75F * Math.max(0.0F, Math.min(1.0F, dark));
@@ -184,7 +188,8 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         poses.pushPose();
         poses.translate(0.5F, 0.0F, 0.5F);
         poses.mulPose(Axis.YP.rotationDegrees(TreeMotion.turn(facing)));
-        poses.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
+        float pixel = motion.grown() / 16.0F;
+        poses.scale(pixel, pixel, pixel);
         // The needles are most of what is drawn, so they go straight to the game; the rest is kept in the buffers till the end.
         int[] lit = parts.clone();
         boolean fromEye = QuadBatch.fromEye();
@@ -260,12 +265,14 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
      * Whether the tree can be in the picture: the angle from the view's middle to the tree is inside half the screen's
      * diagonal field of view, widened by what the tree's size covers at its distance.
      */
-    private static boolean inView(Camera camera, BlockPos pos) {
+    private static boolean inView(Camera camera, BlockPos pos, int blocks) {
+        // Blocks round the tree's middle that its needles, ornaments and glows can reach.
+        double reach = blocks / 2.0 + 1.1;
         double dx = pos.getX() + 0.5 - camera.position().x;
-        double dy = pos.getY() + 1.6 - camera.position().y;
+        double dy = pos.getY() + 0.1 + blocks / 2.0 - camera.position().y;
         double dz = pos.getZ() + 0.5 - camera.position().z;
         double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (distance < REACH * 2.0) {
+        if (distance < reach * 2.0) {
             return true;
         }
         // From the angles the level is drawn with: Forge's camera-angles event sets those and leaves the look vector behind.
@@ -276,7 +283,7 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         // Room for a wider view from sprinting or a potion, and for a zoom mod's narrower one never mattering.
         double halfFov = Math.toRadians(minecraft.options.fov().get() * 1.3 / 2.0);
         double halfDiagonal = Math.atan(Math.tan(Math.min(halfFov, Math.toRadians(85.0))) * Math.sqrt(1.0 + aspect * aspect));
-        double size = Math.asin(Math.min(1.0, REACH / distance));
+        double size = Math.asin(Math.min(1.0, reach / distance));
         return Math.acos(Math.max(-1.0, Math.min(1.0, cos))) <= halfDiagonal + size;
     }
 
@@ -296,7 +303,7 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
 
     /** The light at {@code y} model pixels up the tree: the block it is in. */
     private int lightAt(float y) {
-        return parts[Math.max(0, Math.min(2, (int) (y / 16.0F)))];
+        return parts[Math.max(0, Math.min(parts.length - 1, (int) (y / 16.0F)))];
     }
 
     /** Whether a hung ornament is drawn on its hook: not while it is dragged, flies in, or was just taken. */
@@ -348,12 +355,12 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         float strength = Math.min(1.0F, 0.3F + branch.glow * 0.5F) * twinkle * (star ? Math.max(0.6F, glows) : glows);
         QuadBatch.glow(buffers.getBuffer(FirRenderTypes.GLOW));
         Matrix4f pose = poses.last().pose();
-        disc(pose, (star ? 9.0F : 6.0F) * (0.92F + 0.08F * twinkle), color, strength * 0.7F);
+        disc(pose, (star ? 9.0F * topperSize : 4.5F) * (0.92F + 0.08F * twinkle), color, strength * 0.7F);
         if (star) {
             // Eight soft rays, long and short by turns, slowly turning.
             float turn = (float) Math.toRadians(time * 12.0F);
             for (int ray = 0; ray < 8; ray++) {
-                float length = (ray % 2 == 0 ? 15.0F : 10.0F) * (0.9F + 0.1F * twinkle);
+                float length = (ray % 2 == 0 ? 15.0F : 10.0F) * topperSize * (0.9F + 0.1F * twinkle);
                 ray(pose, turn + ray * (float) (Math.PI / 4.0), length, 1.1F, color, strength);
             }
         }
@@ -550,8 +557,8 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
     }
 
     /** Blocks a unit of the fixed display takes on the tree: a flat item, a block (drawn at half size), a star on the top. */
-    private static float scale(boolean block, boolean topper) {
-        return (block ? BLOCK_SIZE * 2.0F : ITEM_SIZE) * (topper ? TOPPER_SIZE : 1.0F);
+    private float scale(boolean block, boolean topper) {
+        return (block ? BLOCK_SIZE * 2.0F : ITEM_SIZE) * (topper ? TOPPER_SIZE * topperSize : 1.0F);
     }
 
     /** A stack as its fixed display draws it. */
