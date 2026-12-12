@@ -4,6 +4,9 @@ plugins {
     id 'net.neoforged.moddev.legacyforge'
 }
 
+// Patrons in the in-game description.
+apply from: rootProject.file('gradle/supporters.gradle')
+
 legacyForge {
     version = "${minecraft_version}-${forge_version}"
 
@@ -101,7 +104,7 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
             mod_license            : mod_license,
             mod_version            : mod_version,
             mod_authors            : mod_authors,
-            mod_description        : mod_description,
+            mod_description        : describeMod('toml'),
             mod_url                : mod_url,
             diegesis_version_range : diegesis_version_range,
     ]
