@@ -7,12 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.1.0] - 2026-12-13
 ### Added
 
-- VR support (Vivecraft): decorate the tree with your own hands, no screen needed. Walk round the tree, take an ornament
-  from your inventory board and bring it to a branch: it hangs there on its thread before you let go, so you see where it
-  goes. Open your hand to leave it there.
-- In VR, grab an ornament on the tree to take it off into your hand, then hang it on another branch, put it back on the
-  board or toss it.
-- In VR, a red bauble floats beside the tree at your side: grab it and the dressing box opens before your eyes.
+- VR support (Vivecraft): decorate the tree with your own hands. Bring an ornament from your inventory board to a branch and it hangs there before you let go.
+- In VR, grab an ornament on the tree to take it off, then hang it on another branch, put it back on the board or toss it.
+- In VR, grab the red bauble floating beside the tree to open the dressing box.
 
 ### Changed
 
