@@ -4,6 +4,20 @@ All notable changes to this mod are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-13
+### Added
+
+- VR support (Vivecraft): decorate the tree with your own hands, no screen needed. Walk round the tree, take an ornament
+  from your inventory board and bring it to a branch: it hangs there on its thread before you let go, so you see where it
+  goes. Open your hand to leave it there.
+- In VR, grab an ornament on the tree to take it off into your hand, then hang it on another branch, put it back on the
+  board or toss it.
+- In VR, a red bauble floats beside the tree at your side: grab it and the dressing box opens before your eyes.
+
+### Changed
+
+- Needs Diegesis 1.0.0-beta.26.
+
 ## [1.0.0] - 2026-12-11
 ### Added
 

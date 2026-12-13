@@ -117,6 +117,9 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
     /** The lowest and highest point of each item model as the fixed display draws it; see {@link #heights}. */
     private final Map<BakedModel, float[]> modelHeights = new WeakHashMap<>();
 
+    /** The dressing bauble's hanging point over its middle, model pixels: it is drawn hanging by its loop under that point. */
+    private static final float DRESS_HANG = 3.0F;
+
     public FirRenderer(BlockEntityRendererProvider.Context context) {
         this.items = context.getItemRenderer();
     }
@@ -214,12 +217,23 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
                 drawOrnament(level, flight.landing ? entry.getKey() : "off", flight.stack, poses, buffers, lightAt(hook.y), size, spin, null);
             }
         }
+        if (motion.dressAt != null && !shadow) {
+            drawDressBauble(level, tree, motion, poses, buffers, facing);
+        }
         if (motion.hovered != null && !shadow) {
             FirModel.Hook at = model.hook(motion.hovered);
             if (at != null && !hung.containsKey(at.id()) && !motion.flights.containsKey(at.id())) {
                 motion.pose.hook(at, hook);
                 drawGlint(poses, buffers, facing, motion.time);
-                if (!motion.preview.isEmpty()) {
+                if (!motion.preview.isEmpty() && motion.previewSolid) {
+                    // Out of the fist onto the hook, as it will hang: on its thread, swinging with the branch, lit.
+                    QuadBatch.model(buffers.getBuffer(RenderType.entityCutout(THREAD_TEXTURE)));
+                    drawThread(poses, motion.pose.hook(at, hook), motion.branch(at.id()), LightTexture.FULL_BRIGHT);
+                    QuadBatch.end();
+                    motion.pose.hook(at, hook);
+                    drawOrnament(level, at.id(), motion.preview, poses, buffers, LightTexture.FULL_BRIGHT, 1.0F, 0.0F,
+                            motion.branch(at.id()));
+                } else if (!motion.preview.isEmpty()) {
                     MultiBufferSource ghost = DiegesisClient.tinted(buffers, 0x80FFFFFF);
                     drawOrnament(level, at.id(), motion.preview, poses, ghost, LightTexture.FULL_BRIGHT, 1.0F, 0.0F, null);
                 }
@@ -279,6 +293,25 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
     }
 
     /** A small warm twinkle at the free hook under the cursor, turned to the camera and slowly breathing. */
+    /**
+     * The dressing box's red bauble for tracked hands (VR): beside the tree, turning slowly and bobbing, larger and lit while a
+     * hand is at it, glinting while the tree is bare, as the mouse's bauble at the screen's edge does.
+     */
+    private void drawDressBauble(Level level, FirTreeBlockEntity tree, TreeMotion motion, PoseStack poses, MultiBufferSource buffers,
+            Direction facing) {
+        if (com.pockyl.deck_the_fir.registry.ModContent.BAUBLES.size() <= net.minecraft.world.item.DyeColor.RED.getId()) {
+            return;
+        }
+        ItemStack bauble = new ItemStack(com.pockyl.deck_the_fir.registry.ModContent.BAUBLES.get(net.minecraft.world.item.DyeColor.RED.getId()));
+        float bob = 0.6F * (float) Math.sin(motion.time * 1.7F);
+        hook.set(motion.dressAt).add(0.0F, DRESS_HANG + bob, 0.0F);
+        if (tree.decor().isBare() && !motion.dressLit) {
+            drawGlint(poses, buffers, facing, motion.time);
+        }
+        drawOrnament(level, "dress", bauble, poses, buffers, LightTexture.FULL_BRIGHT, motion.dressLit ? 1.3F : 1.1F,
+                motion.time * 25.0F, null);
+    }
+
     private void drawGlint(PoseStack poses, MultiBufferSource buffers, Direction facing, float time) {
         poses.pushPose();
         poses.translate(hook.x, hook.y, hook.z);
