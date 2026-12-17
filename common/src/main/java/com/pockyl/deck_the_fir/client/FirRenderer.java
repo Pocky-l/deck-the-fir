@@ -64,6 +64,9 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
 
     /** The warm colour of the twinkle on a free hook. */
     private static final int GLINT = 0xFFDC80;
+    /** A pure white texel of {@link DecorDraw#TEXTURE}, for shapes coloured by their vertices only. */
+    private static final float WHITE_U = 9.5F / 32.0F;
+    private static final float WHITE_V = 9.5F / 32.0F;
     /** The glint's rays and core (model pixels): a small soft spark that marks the hook without hiding the needles round it. */
     private static final float GLINT_RAY = 2.0F;
     private static final float GLINT_DISC = 0.9F;
@@ -219,9 +222,11 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
                         motion.branch(at.id()));
             }
         }
-        // Lights glow round about and twinkle, each to its own beat; a star on the top shines.
+        // Lights glow round about and twinkle, each to its own beat; a star on the top shines. A shader pack makes the glow of
+        // what gives light by its own means (FirRenderTypes).
+        boolean pack = ShaderPass.inUse();
         for (TreeMotion.Branch branch : motion.branches) {
-            if (!shadow && branch.glow > 0.0F && shows(motion, branch.hook.id()) && hung.containsKey(branch.hook.id())) {
+            if (!shadow && !pack && branch.glow > 0.0F && shows(motion, branch.hook.id()) && hung.containsKey(branch.hook.id())) {
                 motion.pose.hook(branch.hook, hook);
                 drawLight(level, poses, buffers, facing, camera, branch, motion.time, glows);
             }
@@ -319,9 +324,14 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         // A little towards the camera, so the needles round the hook do not hide it.
         poses.translate(0.0F, 0.0F, -3.0F);
         float pulse = 1.0F + 0.12F * (float) Math.sin(time * 4.0F);
-        QuadBatch.glow(buffers.getBuffer(FirRenderTypes.GLOW));
         Matrix4f pose = poses.last().pose();
         float turn = (float) Math.toRadians(time * 25.0F);
+        if (ShaderPass.inUse()) {
+            sparkle(buffers, pose, turn, pulse);
+            poses.popPose();
+            return;
+        }
+        QuadBatch.glow(buffers.getBuffer(FirRenderTypes.GLOW));
         for (int ray = 0; ray < 4; ray++) {
             ray(pose, turn + ray * (float) (Math.PI / 2.0), GLINT_RAY * pulse, 0.4F, GLINT, 0.45F);
         }
@@ -378,10 +388,43 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         poses.mulPose(Axis.YP.rotationDegrees(180.0F));
     }
 
+    /**
+     * The glint under a shader pack, which draws no soft glow of ours (FirRenderTypes): four thin rays and a small middle in
+     * one colour, drawn as a beacon's beam is, so the pack lights them as a light and blooms them.
+     */
+    private void sparkle(SceneBuffers buffers, Matrix4f pose, float turn, float pulse) {
+        QuadBatch.anyFormat(buffers.getBuffer(RenderTypes.beaconBeam(DecorDraw.TEXTURE, false)));
+        QuadBatch.normal(point.set(0.0F, 0.0F, -1.0F));
+        int colour = QuadBatch.colour(GLINT, 1.0F);
+        float length = GLINT_RAY * pulse;
+        for (int ray = 0; ray < 4; ray++) {
+            float angle = turn + ray * (float) (Math.PI / 2.0);
+            float cos = (float) Math.cos(angle);
+            float sin = (float) Math.sin(angle);
+            // As ray(): along (cos, sin), across (-sin, cos); thin at the middle, thinner at the tip.
+            solidVertex(pose, sin * 0.16F, -cos * 0.16F, colour);
+            solidVertex(pose, -sin * 0.16F, cos * 0.16F, colour);
+            solidVertex(pose, cos * length - sin * 0.05F, sin * length + cos * 0.05F, colour);
+            solidVertex(pose, cos * length + sin * 0.05F, sin * length - cos * 0.05F, colour);
+        }
+        float radius = GLINT_DISC * pulse * 0.45F;
+        for (int i = 0; i < DISC; i += 2) {
+            solidVertex(pose, 0.0F, 0.0F, colour);
+            solidVertex(pose, radius * DISC_COS[i + 2], radius * DISC_SIN[i + 2], colour);
+            solidVertex(pose, radius * DISC_COS[i + 1], radius * DISC_SIN[i + 1], colour);
+            solidVertex(pose, radius * DISC_COS[i], radius * DISC_SIN[i], colour);
+        }
+        QuadBatch.end();
+    }
+
+    private void solidVertex(Matrix4f pose, float x, float y, int colour) {
+        pose.transformPosition(point.set(x, y, 0.0F));
+        QuadBatch.vertex(point.x, point.y, point.z, colour, WHITE_U, WHITE_V, LightCoordsUtil.FULL_BRIGHT);
+    }
+
     /*
-     * Glows are drawn as the game draws lightning: colour by vertex, no texture, the alpha falling to nothing at the edge.
-     * Vanilla adds them onto what is behind; shader packs blend them by alpha. Both read as a soft light; a texture drawn
-     * as eyes showed as dark discs under a shader pack. Quads are wound to face the camera (clockwise seen from +z).
+     * Glows (without a shader pack) are drawn as the game draws lightning: colour by vertex, no texture, the alpha falling to
+     * nothing at the edge, added onto what is behind. Quads are wound to face the camera (clockwise seen from +z).
      */
 
     /** A soft round glow of {@code radius} pixels: bright in the middle, half at 0.4 of the way out, nothing at the edge. */
