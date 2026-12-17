@@ -100,6 +100,17 @@ final class QuadBatch {
         trueNormals = false;
     }
 
+    /**
+     * Begins textured quads, as {@link #vertex} takes them, into a buffer of another format than the entity format (a beacon
+     * beam's): handed over vertex by vertex, which suits any format.
+     */
+    static void anyFormat(VertexConsumer buffer) {
+        begin(buffer);
+        writer = null;
+        glowing = false;
+        trueNormals = false;
+    }
+
     private static void begin(VertexConsumer buffer) {
         consumer = buffer;
         count = 0;
