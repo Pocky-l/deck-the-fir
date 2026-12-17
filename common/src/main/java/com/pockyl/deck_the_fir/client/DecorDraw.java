@@ -51,6 +51,13 @@ final class DecorDraw {
     private static final int WIRE = 0x1F3A1C;
     /** The bulbs' sockets: the wire's green, a step lighter, so they show against the needles. */
     private static final int SOCKET = 0x30502A;
+    /**
+     * Under a shader pack: how much richer a bulb's colour is drawn, and how far its core goes from that colour to white.
+     * Packs pale the colour of what gives light (bloom, tone mapping; Photon takes its square root), so a bulb drawn in the
+     * palette's own colour comes out pastel.
+     */
+    private static final float PACK_SATURATION = 1.35F;
+    private static final float CORE_WHITE = 0.4F;
     private static final int GLOW_SEGMENTS = 8;
     private static final float[] GLOW_COS = new float[GLOW_SEGMENTS + 1];
     private static final float[] GLOW_SIN = new float[GLOW_SEGMENTS + 1];
@@ -465,6 +472,8 @@ final class DecorDraw {
     /** Screen pixels a model pixel takes, and whether the eye is where the frame is seen from ({@link QuadBatch#fromEye}). */
     private static float sharp;
     private static boolean fromEye;
+    /** Whether a shader pack draws the world: the lights are drawn its way then ({@link FirRenderTypes}). */
+    private static boolean pack;
     /** The bulbs of the frame: x, y, z and number each. */
     private static float[] bulbs = new float[4 * 256];
     private static int bulbCount;
@@ -511,6 +520,7 @@ final class DecorDraw {
         cameraAxes(camera, facing);
         sharp = sharpness;
         fromEye = QuadBatch.fromEye();
+        pack = ShaderPass.inUse();
         Matrix4f pose = poses.last().pose();
         poses.last().normal().transform(normal.set(0.0F, 1.0F, 0.0F));
         for (Decor.Kind kind : ORDER) {
@@ -962,37 +972,17 @@ final class DecorDraw {
                 front = top - since * top * 32.0F / 47.0F;
             }
         }
-        for (int n = 0; n < bulbCount; n++) {
-            float x = bulbs[n * 4];
-            float y = bulbs[n * 4 + 1];
-            float z = bulbs[n * 4 + 2];
-            int i = (int) bulbs[n * 4 + 3];
-            float on = lit(layer.mode(), i, time, y, front);
-            int rgb = colour(layer, i);
-            float glass = 0.35F + 0.75F * on;
-            float middle = y;
-            if (layer.shape() == Decor.CONE) {
-                // A cone bulb narrows to its tip: a wide upper part and a narrow one under it.
-                box(pose, x, y + tall * 0.4F, z, size, tall * 0.6F, size, 8, 8, 12, 12, rgb, glass, LightCoordsUtil.FULL_BRIGHT, false);
-                box(pose, x, y - tall * 0.6F, z, size * 0.58F, tall * 0.4F, size * 0.58F, 8, 9, 12, 12, rgb, glass,
-                        LightCoordsUtil.FULL_BRIGHT, false);
-                middle = y + tall * 0.25F;
-            } else {
-                box(pose, x, y, z, size, tall, size, 8, 8, 12, 12, rgb, glass, LightCoordsUtil.FULL_BRIGHT, false);
-            }
-            if (layer.shape() != Decor.TINY && sharp >= SOCKETS) {
-                // The dark socket the bulb sits in, on the wire: what makes a string of lights read as one from close by.
-                float cap = size * 0.34F;
-                box(pose, x, y + tall + cap * 0.7F, z, size * 0.62F, cap, size * 0.62F, 12, 9, 14, 11, SOCKET, 1.0F, light, true);
-            }
-            if (on > 0.4F && sharp >= FirRenderer.THIN) {
-                // A white-hot core on the side towards the viewer: the bulb reads as lit even by day, without its glow.
-                float core = size * 0.38F;
-                float in = size * 0.75F;
-                box(pose, x - toward.x * in, middle - toward.y * in, z - toward.z * in, core, core, core, 9, 9, 11, 11, 0xFFFFFF, on,
-                        LightCoordsUtil.FULL_BRIGHT, false);
-            }
+        if (pack) {
+            // Under a shader pack the sockets stay on the wire, the bulbs go where the pack lights them as lights: drawn as a
+            // beacon's beam is, solid, with no soft glow of the tree's own (FirRenderTypes). The caller ends the batch.
+            drawBulbs(pose, light, layer, size, tall, time, front, false);
+            QuadBatch.end();
+            QuadBatch.anyFormat(buffers.getBuffer(RenderTypes.beaconBeam(TEXTURE, false)));
+            drawBulbs(pose, light, layer, size, tall, time, front, true);
+            return;
         }
+        drawBulbs(pose, light, layer, size, tall, time, front, true);
+        drawBulbs(pose, light, layer, size, tall, time, front, false);
         QuadBatch.end();
         QuadBatch.glow(buffers.getBuffer(FirRenderTypes.GLOW_BOTH));
         float radius = (layer.shape() == Decor.TINY ? 2.0F : 3.2F) * (0.7F + 0.3F * glows);
@@ -1005,6 +995,73 @@ final class DecorDraw {
                         radius * (0.8F + 0.2F * on), colour(layer, i), 0.7F * on * glows);
             }
         }
+    }
+
+    /**
+     * The frame's bulbs ({@code glass} true: each bulb and its white-hot core) or their sockets ({@code glass} false). Under a
+     * shader pack the bulbs take the fully opaque middle of their picture: a beacon's beam is drawn with no cut-out, so the
+     * clear corners would show black.
+     */
+    private static void drawBulbs(Matrix4f pose, int light, Decor.Piece layer, float size, float tall, float time, float front,
+            boolean glass) {
+        int u0 = pack ? 9 : 8;
+        int u1 = pack ? 11 : 12;
+        for (int n = 0; n < bulbCount; n++) {
+            float x = bulbs[n * 4];
+            float y = bulbs[n * 4 + 1];
+            float z = bulbs[n * 4 + 2];
+            int i = (int) bulbs[n * 4 + 3];
+            if (!glass) {
+                if (layer.shape() != Decor.TINY && sharp >= SOCKETS) {
+                    // The dark socket the bulb sits in, on the wire: what makes a string of lights read as one from close by.
+                    float cap = size * 0.34F;
+                    box(pose, x, y + tall + cap * 0.7F, z, size * 0.62F, cap, size * 0.62F, 12, 9, 14, 11, SOCKET, 1.0F, light, true);
+                }
+                continue;
+            }
+            float on = lit(layer.mode(), i, time, y, front);
+            int rgb = pack ? richer(colour(layer, i), PACK_SATURATION) : colour(layer, i);
+            float bright = 0.35F + 0.75F * on;
+            float middle = y;
+            if (layer.shape() == Decor.CONE) {
+                // A cone bulb narrows to its tip: a wide upper part and a narrow one under it.
+                box(pose, x, y + tall * 0.4F, z, size, tall * 0.6F, size, u0, u0, u1, u1, rgb, bright, LightCoordsUtil.FULL_BRIGHT, false);
+                box(pose, x, y - tall * 0.6F, z, size * 0.58F, tall * 0.4F, size * 0.58F, u0, pack ? u0 : 9, u1, u1, rgb, bright,
+                        LightCoordsUtil.FULL_BRIGHT, false);
+                middle = y + tall * 0.25F;
+            } else {
+                box(pose, x, y, z, size, tall, size, u0, u0, u1, u1, rgb, bright, LightCoordsUtil.FULL_BRIGHT, false);
+            }
+            if (on > 0.4F && sharp >= FirRenderer.THIN) {
+                // A white-hot core on the side towards the viewer: the bulb reads as lit even by day, without its glow. Under a
+                // shader pack a pale tint of the bulb's colour: packs make white shine far more than a colour (Photon by its
+                // lightness), and a white core's bloom washed the colour out of the bulb.
+                float core = size * 0.38F;
+                float in = size * 0.75F;
+                box(pose, x - toward.x * in, middle - toward.y * in, z - toward.z * in, core, core, core, 9, 9, 11, 11,
+                        pack ? paler(rgb, CORE_WHITE) : 0xFFFFFF, on, LightCoordsUtil.FULL_BRIGHT, false);
+            }
+        }
+    }
+
+    /** {@code rgb} with its saturation times {@code times}, the same hue and brightest channel. */
+    private static int richer(int rgb, float times) {
+        int r = rgb >> 16 & 0xFF;
+        int g = rgb >> 8 & 0xFF;
+        int b = rgb & 0xFF;
+        int top = Math.max(r, Math.max(g, b));
+        r = Math.max(0, Math.round(top - (top - r) * times));
+        g = Math.max(0, Math.round(top - (top - g) * times));
+        b = Math.max(0, Math.round(top - (top - b) * times));
+        return r << 16 | g << 8 | b;
+    }
+
+    /** {@code rgb} moved {@code white} of the way to white. */
+    private static int paler(int rgb, float white) {
+        int r = rgb >> 16 & 0xFF;
+        int g = rgb >> 8 & 0xFF;
+        int b = rgb & 0xFF;
+        return Math.round(r + (255 - r) * white) << 16 | Math.round(g + (255 - g) * white) << 8 | Math.round(b + (255 - b) * white);
     }
 
     /** A bulb's brightness by the mode, raised where the star's wave of light passes ({@code front}, NaN for none). */
