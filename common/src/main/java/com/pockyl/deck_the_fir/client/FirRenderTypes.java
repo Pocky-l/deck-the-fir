@@ -17,11 +17,20 @@ import com.pockyl.deck_the_fir.mixin.RenderTypeAccessor;
 
 import java.lang.reflect.Method;
 
-/** The tree's own render types. */
+/**
+ * The tree's own render types.
+ *
+ * <p>Under a shader pack nothing soft and see-through of the tree's own light is drawn: a pack draws whatever a block entity
+ * hands it with this type as one of its solid surfaces (Photon and Bliss without blending: a disc, white or black), lit by the
+ * sun (BSL, MakeUp: a milky haze by day), or not at all (Complementary). What gives light there is drawn as the game draws a
+ * beacon's beam ({@code RenderTypes.beaconBeam}, solid), the one way every pack lights a block entity's part as giving light of
+ * its own, and the pack's own bloom makes its glow.
+ */
 final class FirRenderTypes {
     /**
      * A soft glow: drawn as the game draws lightning (colour by vertex, added onto what is behind), but writing no depth.
-     * Lightning's own type writes it, and a shader pack then draws no sky behind the glow's clear edge: a dark disc.
+     * Lightning's own type writes it, and a shader pack then draws no sky behind the glow's clear edge: a dark disc. Only
+     * without a shader pack (see above).
      */
     static final RenderType GLOW = glow("glow", true);
     /** {@link #GLOW} seen from both sides: the small glows of string lights, turned to the camera by hand. */
