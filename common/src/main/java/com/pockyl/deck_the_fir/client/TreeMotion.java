@@ -73,6 +73,17 @@ public final class TreeMotion {
     String hovered;
     /** What a click on {@link #hovered} would hang, shown see-through there; empty for nothing. */
     ItemStack preview = ItemStack.EMPTY;
+    /**
+     * Where the dressing box's red bauble floats for the local player working the tree by tracked hands (VR), model pixels;
+     * null when they are not. Lit while a hand is at it.
+     */
+    Vector3f dressAt;
+    boolean dressLit;
+    /**
+     * The preview is the thing out of a tracked hand's fist (VR), shown hanging on its hook as it will hang, solid and on its
+     * thread, while the fist draws nothing: the hand would hide a see-through one.
+     */
+    boolean previewSolid;
     /** The hook whose ornament the local player drags, and where it is (model pixels); null when nothing is dragged. */
     String dragged;
     final Vector3f dragAt = new Vector3f();
