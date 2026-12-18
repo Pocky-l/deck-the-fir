@@ -292,6 +292,29 @@ final class DecorPanel implements ScreenOverlay {
         return newId(decor, List.of());
     }
 
+    /** Whether the box is open (or opening), not shut to its bauble. */
+    static boolean isOpen() {
+        return open;
+    }
+
+    /** Opens the box when it is shut, as a click on its bauble does. */
+    void openNow() {
+        if (!open) {
+            toggle();
+        }
+    }
+
+    /**
+     * Whether a screen of its own hosts the panel (tracked hands, VR) and its pointer is held down there: the game's mouse
+     * button is not, as the screen's pointer is the controller's.
+     */
+    boolean pointerHeld;
+
+    /** Whether the box has slid shut. */
+    boolean isShut() {
+        return !open && slide <= 0.0F;
+    }
+
     private void toggle() {
         open = !open;
         click(open ? 1.3F : 1.0F);
@@ -824,7 +847,8 @@ final class DecorPanel implements ScreenOverlay {
             return;
         }
         Decor.Piece piece = at.decor().get(bandPiece);
-        if (piece == null || GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_LEFT) != GLFW.GLFW_PRESS) {
+        if (piece == null || !pointerHeld
+                && GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_LEFT) != GLFW.GLFW_PRESS) {
             bandPiece = 0;
             return;
         }

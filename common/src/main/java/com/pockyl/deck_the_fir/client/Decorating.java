@@ -65,9 +65,13 @@ final class Decorating implements StationBehavior {
     private final Matrix3f toScene = new Matrix3f();
     private Vec3 origin = Vec3.ZERO;
     private final Vector3f scratch = new Vector3f();
+    /** The tree worked by tracked hands (VR). */
+    private final HandWork hands;
+    private DecorPanel panel;
 
     Decorating(StationView view) {
         this.view = view;
+        this.hands = new HandWork(view);
         FirTreeBlockEntity tree = tree();
         model = tree != null ? tree.model() : FirModel.of(0L, FirSize.MEDIUM);
         int slots = java.util.Arrays.stream(FirSize.values()).mapToInt(size -> size.maxHooks).max().orElse(0);
@@ -84,7 +88,19 @@ final class Decorating implements StationBehavior {
 
     @Override
     public void onOpen(StationView view) {
-        view.showOverlay(new DecorPanel(this::tree, this));
+        view.showOverlay(panel());
+    }
+
+    private DecorPanel panel() {
+        if (panel == null) {
+            panel = new DecorPanel(this::tree, this);
+        }
+        return panel;
+    }
+
+    /** The dressing box for tracked hands (VR): there is no screen of the station's, so it opens as a panel of its own. */
+    void openDressing() {
+        Minecraft.getInstance().setScreen(new DressingScreen(panel()));
     }
 
     // --- Dressing the tree from the panel -------------------------------------------------------------------------------
@@ -146,6 +162,7 @@ final class Decorating implements StationBehavior {
             motion.hovered = null;
             motion.preview = ItemStack.EMPTY;
             motion.dragged = null;
+            hands.end(motion);
         }
         mode = Mode.NONE;
         swept.clear();
@@ -163,6 +180,11 @@ final class Decorating implements StationBehavior {
         if (model != tree.model()) {
             model = tree.model();
             java.util.Arrays.fill(tooltips, null);
+        }
+        // Worked by tracked hands (VR) the palms find the hooks, never the nodes: they still ride their branches, switched off.
+        boolean byHand = hands.active();
+        if (!byHand && motion.dressAt != null) {
+            hands.end(motion);
         }
         locateCamera();
         List<FirModel.Hook> hooks = model.hooks();
@@ -187,12 +209,15 @@ final class Decorating implements StationBehavior {
             // Only the half of the tree that faces the camera: a hook behind the trunk would be hung on through the needles.
             float dx = at.x + FirScene.CENTRE - CENTRE_X;
             float dz = at.z + FirScene.CENTRE - CENTRE_Z;
-            boolean faces = hook.isTop() || dx * (eye.x - CENTRE_X) + dz * (eye.z - CENTRE_Z) > -4.0F;
+            boolean faces = !byHand && (hook.isTop() || dx * (eye.x - CENTRE_X) + dz * (eye.z - CENTRE_Z) > -4.0F);
             if (faces != front[i]) {
                 node.setEnabled(faces);
                 front[i] = faces;
             }
             ItemStack hanging = tree.ornaments().get(hook.id());
+            if (byHand) {
+                continue;
+            }
             if (tooltips[i] != hanging) {
                 tooltips[i] = hanging;
                 if (hanging.isEmpty()) {
@@ -202,8 +227,14 @@ final class Decorating implements StationBehavior {
                 }
             }
         }
+        if (byHand) {
+            mode = Mode.NONE;
+            hands.frame(tree, motion, deltaSeconds);
+            return;
+        }
         ItemStack carried = carried();
         if (!carried.isEmpty() && mode == Mode.NONE) {
+            motion.previewSolid = false;
             // Nodes are not hovered with a stack on the cursor: the hook under it is found here, as a click finds it. Over one that
             // is taken nothing shows see-through: a click swaps there.
             hovered(tree, motion, cursorPoint().map(point -> under(tree, motion, point, false)).orElse(null));
@@ -258,6 +289,14 @@ final class Decorating implements StationBehavior {
     @Override
     public boolean onItemClick(StationView view, String node, ItemStack stack, int button, boolean shift) {
         FirTreeBlockEntity tree = tree();
+        if (hands.hangingOn != null) {
+            // Laid from a tracked hand's fist: hung on the hook the palm was at, whatever button the library pressed with.
+            if (tree == null || stack.isEmpty()) {
+                return false;
+            }
+            hangByHand(tree, TreeMotion.of(tree), hands.hangingOn, stack);
+            return true;
+        }
         String hook = hookOf(node);
         if (tree == null || hook == null || stack.isEmpty() || mode != Mode.NONE) {
             return false;
@@ -280,6 +319,23 @@ final class Decorating implements StationBehavior {
             hang(tree, motion, hook, stack);
         }
         return true;
+    }
+
+    @Override
+    public boolean onHandGrip(StationView view, net.minecraft.world.InteractionHand hand, String node) {
+        FirTreeBlockEntity tree = tree();
+        return tree != null && hands.grip(tree, TreeMotion.of(tree), hand, this);
+    }
+
+    @Override
+    public boolean wantsHand(StationView view, net.minecraft.world.InteractionHand hand) {
+        return hands.wants(hand);
+    }
+
+    @Override
+    public boolean onHandLetGo(StationView view, net.minecraft.world.InteractionHand hand, ItemStack stack) {
+        FirTreeBlockEntity tree = tree();
+        return tree != null && hands.letGo(tree, TreeMotion.of(tree), hand);
     }
 
     /** A point on the line from the camera through the cursor, in scene pixels: where it crosses a level plane near the camera. */
@@ -416,6 +472,25 @@ final class Decorating implements StationBehavior {
         if (player == null || !ModelHang.queue(tree, motion, hook, selection, player.getUUID(), fromCamera)) {
             motion.flyOn(hook.id(), selection, fromCamera);
         }
+    }
+
+    /**
+     * One of {@code stack} hung by a tracked hand: the hand is there already, so it goes on from the palm at once, without the
+     * model's walk.
+     */
+    private void hangByHand(FirTreeBlockEntity tree, TreeMotion motion, String hook, ItemStack stack) {
+        FirModel.Hook at = model.hook(hook);
+        if (at == null) {
+            return;
+        }
+        send(FirStation.HANG, hook);
+        Vector3f from = hands.hangingFrom == null ? null : hands.handOrigin(tree, hands.hangingFrom, new Vector3f());
+        motion.flyOn(hook, stack, from != null ? from : ClientTreeEvents.nearCamera(tree, motion, at));
+    }
+
+    /** Takes what hangs on {@code hook} off at once for a tracked hand; false for nothing there. */
+    boolean takeOff(FirTreeBlockEntity tree, TreeMotion motion, String hook) {
+        return take(tree, motion, hook);
     }
 
     /**
