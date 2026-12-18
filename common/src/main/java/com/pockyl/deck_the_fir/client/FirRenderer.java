@@ -350,8 +350,8 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
     /** Undoes the tree's turn and turns the pose to the camera: x right, y up, the camera looking along +z. */
     private static void faceCamera(PoseStack poses, Direction facing, Camera camera) {
         float back = (float) Math.toRadians(-TreeMotion.turn(facing));
-        poses.last().pose().rotateY(back);
-        poses.last().normal().rotateY(back);
+        // A quaternion turn: GPUBooster's fast math turns a pose's own matrices (rotateY) the wrong way round.
+        poses.mulPose(Axis.YP.rotation(back));
         // From 1.21 the camera's own axes are x right, z to the eye.
         poses.mulPose(camera.rotation());
         poses.mulPose(Axis.YP.rotationDegrees(180.0F));
@@ -519,11 +519,9 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         if (branch == null || branch.swingX == 0.0F && branch.swingZ == 0.0F) {
             return;
         }
-        PoseStack.Pose last = poses.last();
-        float aboutZ = (float) Math.toRadians(branch.swingX);
-        float aboutX = (float) Math.toRadians(-branch.swingZ);
-        last.pose().rotateZ(aboutZ).rotateX(aboutX);
-        last.normal().rotateZ(aboutZ).rotateX(aboutX);
+        // Quaternion turns, as in faceCamera: GPUBooster's fast math turns a pose's own matrices the wrong way round.
+        poses.mulPose(Axis.ZP.rotation((float) Math.toRadians(branch.swingX)));
+        poses.mulPose(Axis.XP.rotation((float) Math.toRadians(-branch.swingZ)));
     }
 
     private void threadVertex(Matrix4f pose, float x, float y, float z, int light) {
