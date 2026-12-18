@@ -4,7 +4,17 @@ All notable changes to this mod are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.1+26.3] - Unreleased
+## [1.1.0+26.3] - Unreleased
+### Added
+
+- VR support (Vivecraft): decorate the tree with your own hands. Bring an ornament from your inventory board to a branch and it hangs there before you let go.
+- In VR, grab an ornament on the tree to take it off, then hang it on another branch, put it back on the board or toss it.
+- In VR, grab the red bauble floating beside the tree to open the dressing box.
+
+### Changed
+
+- Needs Diegesis 1.0.0-beta.26.
+
 ### Fixed
 
 - With shader packs ([Iris](https://www.curseforge.com/minecraft/mc-mods/irisshaders)) the lights keep their colours and glow cleanly, with no dark or white discs and no milky haze over the tree.
