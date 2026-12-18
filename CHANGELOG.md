@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - With shader packs ([Iris](https://www.curseforge.com/minecraft/mc-mods/irisshaders), [Oculus](https://www.curseforge.com/minecraft/mc-mods/oculus)) the lights keep their colours and glow cleanly, with no dark or white discs and no milky haze over the tree.
+- With [GPUBooster](https://modrinth.com/mod/gputape)'s fast math, the lights' glow and the ornaments' swing turn the right way.
 
 ## [1.1.0] - 2026-12-13
 ### Added

@@ -28,6 +28,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import com.pockyl.deck_the_fir.DeckTheFir;
@@ -379,11 +380,14 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         poses.popPose();
     }
 
+    /** A turn for the pose, set anew before each use: the frame loop allocates nothing. Render thread only. */
+    private static final Quaternionf TURN = new Quaternionf();
+
     /** Undoes the tree's turn and turns the pose to the camera: x right, y up, the camera looking along +z. */
     private static void faceCamera(PoseStack poses, Direction facing, Camera camera) {
         float back = (float) Math.toRadians(-TreeMotion.turn(facing));
-        poses.last().pose().rotateY(back);
-        poses.last().normal().rotateY(back);
+        // A quaternion turn: GPUBooster's fast math turns a pose's own matrices (rotateY) the wrong way round.
+        poses.mulPose(TURN.rotationY(back));
         poses.mulPose(camera.rotation());
     }
 
@@ -549,11 +553,9 @@ public final class FirRenderer implements BlockEntityRenderer<FirTreeBlockEntity
         if (branch == null || branch.swingX == 0.0F && branch.swingZ == 0.0F) {
             return;
         }
-        PoseStack.Pose last = poses.last();
-        float aboutZ = (float) Math.toRadians(branch.swingX);
-        float aboutX = (float) Math.toRadians(-branch.swingZ);
-        last.pose().rotateZ(aboutZ).rotateX(aboutX);
-        last.normal().rotateZ(aboutZ).rotateX(aboutX);
+        // Quaternion turns, as in faceCamera: GPUBooster's fast math turns a pose's own matrices the wrong way round.
+        poses.mulPose(TURN.rotationZ((float) Math.toRadians(branch.swingX)));
+        poses.mulPose(TURN.rotationX((float) Math.toRadians(-branch.swingZ)));
     }
 
     private void threadVertex(Matrix4f pose, float x, float y, float z, int light) {
