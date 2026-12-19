@@ -1,0 +1,7 @@
+{
+  "break_sound": "deck_the_fir:tree_break",
+  "fall_sound": "minecraft:block.azalea_leaves.fall",
+  "hit_sound": "deck_the_fir:tree_hit",
+  "place_sound": "deck_the_fir:tree_place",
+  "step_sound": "minecraft:block.azalea_leaves.step"
+}

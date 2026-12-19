@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -242,7 +243,8 @@ final class FirFigures {
         public void sound(String kind, Vector3f at) {
             switch (kind) {
                 case "bite" -> play(at, SoundEvents.GENERIC_EAT.value(), 0.25F, 1.2F);
-                case "clap" -> play(at, SoundEvents.WOOL_PLACE, 0.5F, 1.8F);
+                // 26.4: block sounds are data-driven sets, no longer constants of SoundEvents.
+                case "clap" -> play(at, SoundEvent.createVariableRangeEvent(Identifier.withDefaultNamespace("block.wool.place")), 0.5F, 1.8F);
                 default -> {
                 }
             }

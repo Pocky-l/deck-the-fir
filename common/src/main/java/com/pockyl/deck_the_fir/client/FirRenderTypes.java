@@ -1,21 +1,26 @@
 package com.pockyl.deck_the_fir.client;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.oit.OitPipelineSet;
+import net.minecraft.client.renderer.oit.OitStage;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import org.jetbrains.annotations.Nullable;
 
 import com.pockyl.deck_the_fir.DeckTheFir;
 import com.pockyl.deck_the_fir.mixin.RenderTypeAccessor;
 
 import java.lang.reflect.Method;
+import java.util.EnumMap;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * The tree's own render types.
@@ -40,20 +45,21 @@ final class FirRenderTypes {
     }
 
     private static RenderType glow(String name, boolean culled) {
-        RenderPipeline pipeline = base(culled)
-                .withLocation(DeckTheFir.id("pipeline/" + name))
-                .withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING))
-                .build();
-        asLightning(pipeline);
-        // The improved transparency of Minecraft 26.3 draws see-through things by pipelines of their own, lightning's too.
-        OitPipelineSet oit = OitPipelineSet.builder("deck_the_fir_" + name, base(culled).withShaderDefine("OIT_ADDITIVE")).build();
+        RenderPipeline plain = pipeline(name, culled, null);
+        asLightning(plain);
+        // The improved transparency draws see-through things by a pipeline per stage of its own, lightning's too
+        // (RenderPipelines.additiveVisualEffect, 26.4).
+        Map<OitStage, RenderPipeline> stages = new EnumMap<>(OitStage.class);
+        for (OitStage stage : OitStage.values()) {
+            stages.put(stage, pipeline(name, culled, stage));
+        }
         return RenderTypeAccessor.deck_the_fir$create("deck_the_fir_" + name,
-                RenderSetup.builder(pipeline).setOitPipelines(oit).sortOnUpload().createRenderSetup());
+                RenderSetup.builder(stage -> stage == null ? plain : stages.get(stage)).sortOnUpload().createRenderSetup());
     }
 
-    private static RenderPipeline.Builder base(boolean culled) {
-        return RenderPipeline.builder()
-                .withBindGroupLayout(BindGroupLayouts.GLOBALS)
+    /** Lightning's pipeline for {@code stage} (null: drawn without the improved transparency), culled or not, writing no depth. */
+    private static RenderPipeline pipeline(String name, boolean culled, @Nullable OitStage stage) {
+        RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                 .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
                 .withBindGroupLayout(BindGroupLayouts.FOG)
@@ -64,6 +70,18 @@ final class FirRenderTypes {
                 .withCull(culled)
                 // Minecraft 26.x keeps depth reversed: nearer is greater.
                 .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false));
+        String prefix = "";
+        if (stage == null) {
+            builder.withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING));
+        } else {
+            builder.withShaderDefine("OIT_ADDITIVE").withSnippet(switch (stage) {
+                case DEPTH_BOUNDS -> RenderPipelines.OIT_DEPTH_BOUNDS_SNIPPET;
+                case TRANSMITTANCE -> RenderPipelines.OIT_TRANSMITTANCE_SNIPPET;
+                case ACCUMULATE -> RenderPipelines.OIT_ACCUMULATE_SNIPPET;
+            });
+            prefix = "oit_" + stage.name().toLowerCase(Locale.ROOT) + "_";
+        }
+        return builder.withLocation(DeckTheFir.id("pipeline/" + prefix + name)).build();
     }
 
     /** Under a shader pack (Iris) a pipeline it does not know is drawn by a program of another kind: this one is lightning's. */

@@ -1,7 +1,7 @@
 package com.pockyl.deck_the_fir.client;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
@@ -70,7 +70,7 @@ final class PanelArt {
     void tick(float dt, float time) {
         this.time = time;
         speed += (-38.0F * swing - 2.2F * speed) * dt;
-        swing = Mth.clamp(swing + speed * dt, -9.0F, 9.0F);
+        swing = Math.clamp(swing + speed * dt, -9.0F, 9.0F);
         flash = Math.max(0.0F, flash - dt * 1.6F);
         for (int i = sparks.size() - 1; i >= 0; i--) {
             Spark spark = sparks.get(i);
@@ -124,9 +124,9 @@ final class PanelArt {
     }
 
     static void sprite(GuiGraphicsExtractor graphics, Sheet sheet, int x, int y, int u, int v, int w, int h) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, sheet.id(), x, y, u, v, w, h, sheet.w(), sheet.h(), colour);
+        graphics.blit(GuiPipeline.TEXTURED, sheet.id(), x, y, u, v, w, h, sheet.w(), sheet.h(), colour);
         if (over != 0) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, sheet.id(), x, y, u, v, w, h, sheet.w(), sheet.h(), over);
+            graphics.blit(GuiPipeline.TEXTURED_PREMULTIPLIED_ALPHA, sheet.id(), x, y, u, v, w, h, sheet.w(), sheet.h(), over);
         }
     }
 

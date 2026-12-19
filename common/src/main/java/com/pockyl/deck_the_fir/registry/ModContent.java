@@ -4,12 +4,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
@@ -43,9 +42,9 @@ public final class ModContent {
     }
 
     public static void blocks(Sink<Block> sink) {
-        // Needles brush when the tree is set up or taken down; stepped on, it is the wooden stand.
-        SoundType sound = new SoundType(1.0F, 1.0F, ModSounds.TREE_BREAK, SoundEvents.AZALEA_LEAVES_STEP, ModSounds.TREE_PLACE,
-                ModSounds.TREE_HIT, SoundEvents.AZALEA_LEAVES_FALL);
+        // Needles brush when the tree is set up or taken down; stepped on, it is the wooden stand. 26.4: a block's sounds are a
+        // data-driven set, data/deck_the_fir/block_sound_set/fir_tree.json.
+        ResourceKey<BlockSoundSet> sound = ResourceKey.create(Registries.BLOCK_SOUND_SET, DeckTheFir.id("fir_tree"));
         FIR_TREE = new FirTreeBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, DeckTheFir.id("fir_tree"))).mapColor(MapColor.PLANT)
                 .strength(0.8F).sound(sound)
                 .noOcclusion().dynamicShape().pushReaction(PushReaction.POPPED)

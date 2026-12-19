@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 
@@ -33,7 +33,7 @@ final class SubmittedBuffers implements SceneBuffers {
         recorders.forEach((type, recorder) -> {
             if (recorder.count > 0) {
                 boolean glow = type == FirRenderTypes.GLOW || type == FirRenderTypes.GLOW_BOTH;
-                int order = glow ? 2 : type.pipeline().getColorTargetStates().getFirst().blendFunction().isPresent() ? 1 : 0;
+                int order = glow ? 2 : type.hasBlending() ? 1 : 0;
                 collector.order(order).submitCustomGeometry(new PoseStack(), type, (pose, buffer) -> recorder.replay(type, buffer));
             }
         });

@@ -314,7 +314,7 @@ final class HandWork {
         for (FirModel.Hook hook : hooks) {
             top = Math.max(top, motion.pose.hook(hook, at).y);
         }
-        float y = Mth.clamp(eye.y - DRESS_UNDER_EYES, 6.0F, Math.max(6.0F, top - 6.0F));
+        float y = Math.clamp(eye.y - DRESS_UNDER_EYES, 6.0F, Math.max(6.0F, top - 6.0F));
         float widest = 0.0F;
         float widestNear = 0.0F;
         for (FirModel.Hook hook : hooks) {

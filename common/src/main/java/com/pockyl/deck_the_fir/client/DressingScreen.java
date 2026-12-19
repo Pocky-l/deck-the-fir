@@ -32,13 +32,13 @@ final class DressingScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         // No dimmed or blurred world behind the box: each change shows on the tree at once.
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        panel.render(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        panel.render(graphics, graphics.mouseX(), graphics.mouseY(), graphics.partialTicks());
     }
 
     @Override

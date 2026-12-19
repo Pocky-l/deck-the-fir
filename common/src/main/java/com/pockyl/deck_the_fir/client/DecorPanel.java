@@ -4,9 +4,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.sounds.SoundEvents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import org.lwjgl.sdl.SDLMouse;
 import org.lwjgl.system.MemoryStack;
@@ -32,6 +34,9 @@ import java.util.function.Supplier;
  * say which tiers it covers. Every change shows on the tree at once and can be stepped back. How the box looks: {@link PanelArt}.
  */
 final class DecorPanel implements ScreenOverlay {
+    /** The click of the panel's buttons. 26.4: block sounds are data-driven sets, no longer constants of SoundEvents. */
+    private static final Holder<SoundEvent> AMETHYST_HIT = Holder.direct(
+            SoundEvent.createVariableRangeEvent(Identifier.withDefaultNamespace("block.amethyst_block.hit")));
     private static final int WIDTH = 152;
     private static final int MARGIN = 4;
     /** On a big screen the box stays this tall, rather than half empty down to the bottom. */
@@ -332,7 +337,7 @@ final class DecorPanel implements ScreenOverlay {
     }
 
     private static void click(float pitch) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_HIT, pitch, 0.35F));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(AMETHYST_HIT, pitch, 0.35F));
     }
 
     // --- Drawing ----------------------------------------------------------------------------------------------------------
@@ -354,7 +359,7 @@ final class DecorPanel implements ScreenOverlay {
         float dt = last == 0L ? 0.0F : Math.min(0.1F, (now - last) / 1.0E9F);
         last = now;
         float time = now / 1.0E9F % 10000.0F;
-        slide = Mth.clamp(slide + (open ? dt : -dt) / SLIDE_SECONDS, 0.0F, 1.0F);
+        slide = Math.clamp(slide + (open ? dt : -dt) / SLIDE_SECONDS, 0.0F, 1.0F);
         hits.clear();
         pointed = 0;
         FirTreeBlockEntity at = tree.get();
@@ -662,7 +667,7 @@ final class DecorPanel implements ScreenOverlay {
     private void drawWorn(GuiGraphicsExtractor graphics, FirTreeBlockEntity at, Decor.Kind kind, Decor.Piece piece, int x, int y, int mouseX,
             int mouseY, float time) {
         List<Decor.Piece> worn = at.decor().pieces().stream().filter(p -> p.kind() == kind).toList();
-        first = Mth.clamp(first, 0, Math.max(0, worn.size() - SHOWN));
+        first = Math.clamp(first, 0, Math.max(0, worn.size() - SHOWN));
         int bx = x;
         for (int i = first; i < Math.min(worn.size(), first + SHOWN); i++) {
             Decor.Piece each = worn.get(i);
